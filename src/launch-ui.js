@@ -6,7 +6,7 @@ function actNumeral(number){
   }
   return result;
 }
-const ACTS=[{version:'1.0',label:'Lanzamiento inicial',description:'Primera versión pública de Cuadrado Superviviente XD.'}];
+const ACTS=[{version:'1.0',label:'Lanzamiento inicial',description:'Cuadrado Superviviente XD es un roguelike de acción geométrica en el que sobrevives a oleadas de enemigos, reúnes mejoras acumulables y te enfrentas a jefes con patrones propios. Elige Singleplayer para una partida de supervivencia o Multijugador para entrar a una sala con otras personas. En Extras puedes practicar en Sandbox, encadenar jefes en Boss Rush, resistir oleadas en Asedio Infinito, jugar Contrarreloj o Caos Geométrico, probar el desafío diario, retar a un jefe en Duelo y recorrer Persecución Infinita. Apunta con el ratón o con el joystick táctil, esquiva los patrones anunciados y combina cartas normales con habilidades especiales. Consulta «Cómo jugar» para ver los controles y las mecánicas.'}];
 const GUIDE=[
  ['↔','Movimiento','WASD o flechas. En móvil, mueve el joystick izquierdo.'],
  ['◎','Apuntar y disparar','Mantén el botón principal o mueve el joystick derecho. Con Rayo Láser, suelta para disparar.'],
@@ -55,6 +55,9 @@ function setupLaunchUI(){
       button('Salir al menú',()=>{dialog.close();el('exit').click();});
     }else if(page==='Cómo jugar'){
       for(const [symbol,title,text] of GUIDE){const row=node('article','');row.className='guideRow';row.append(node('i',symbol),node('strong',title),node('p',text));body.append(row);}
+    }else if(page==='Contenido del juego'){
+      body.append(node('p',ACTS.at(-1).description));const list=node('ul','');
+      for(const text of ['Singleplayer y salas multijugador.','Sandbox y modos Boss Rush, Asedio Infinito, Contrarreloj y Caos Geométrico.','Desafío diario, Duelo de jefes y Persecución infinita.','Dieciséis jefes, cartas acumulables, cinco ranuras especiales y Bot Play.'])list.append(node('li',text));body.append(list);
     }else if(page==='Audio y efectos'){
       for(const [k,label] of Object.entries({volume:'Volumen general',effects:'Efectos sonoros',shake:'Sacudidas de cámara',flash:'Destellos de pantalla',particles:'Partículas decorativas'})){
         const box=node('label',label),slider=node('input','');slider.type='range';slider.min=0;slider.max=100;slider.value=visualPrefs[k]*100;box.append(slider);body.append(box);
