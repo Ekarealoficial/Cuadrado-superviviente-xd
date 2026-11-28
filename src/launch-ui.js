@@ -6,7 +6,7 @@ function actNumeral(number){
   }
   return result;
 }
-const ACTS=[{version:'1.0',label:'Lanzamiento inicial',description:'Cuadrado Superviviente XD es un juego de supervivencia y acción construido con formas geométricas. Tu cuadrado se mueve por una arena abierta mientras los enemigos se acercan, disparan o preparan ataques; apunta y dispara para abrirte paso, recoge experiencia y escoge mejoras para crear una combinación propia. Las cartas normales transforman tus disparos, defensa y movimiento, y las cartas especiales ofrecen habilidades activas que puedes asignar a cinco ranuras. Los jefes anuncian sus patrones y cambian de estrategia durante sus combates: aprende sus señales, busca espacios seguros y mantente en movimiento.\n\nElige Singleplayer para comenzar una partida individual, o Multijugador para compartir una sala con otras personas. En Extras puedes probar cartas y ataques en Sandbox, encadenar jefes con Bot Play en Boss Rush, sobrevivir a oleadas en Asedio Infinito, competir contra el reloj, afrontar modificadores en Caos Geométrico, jugar el desafío diario, medir tu desempeño en Duelo de jefes o avanzar por Persecución Infinita. La experiencia está diseñada para teclado y ratón, y también incluye controles táctiles para móvil. Abre «Cómo jugar» desde el menú o durante una partida para consultar los controles, las cartas, las reliquias, el inventario y las señales de combate.'}];
+const ACTS=[{version:'1.0',label:'Lanzamiento inicial',summary:'Primera versión pública de Cuadrado Superviviente XD.',description:'Cuadrado Superviviente XD es un juego de supervivencia y acción construido con formas geométricas. Tu cuadrado se mueve por una arena abierta mientras los enemigos se acercan, disparan o preparan ataques; apunta y dispara para abrirte paso, recoge experiencia y escoge mejoras para crear una combinación propia. Las cartas normales transforman tus disparos, defensa y movimiento, y las cartas especiales ofrecen habilidades activas que puedes asignar a cinco ranuras. Los jefes anuncian sus patrones y cambian de estrategia durante sus combates: aprende sus señales, busca espacios seguros y mantente en movimiento.\n\nElige Singleplayer para comenzar una partida individual, o Multijugador para compartir una sala con otras personas. En Extras puedes probar cartas y ataques en Sandbox, encadenar jefes con Bot Play en Boss Rush, sobrevivir a oleadas en Asedio Infinito, competir contra el reloj, afrontar modificadores en Caos Geométrico, jugar el desafío diario, medir tu desempeño en Duelo de jefes o avanzar por Persecución Infinita. En Combate puedes montar dos ejércitos y observar cómo se enfrentan. La experiencia está diseñada para teclado y ratón, y también incluye controles táctiles para móvil. Abre «Cómo jugar» desde el menú o durante una partida para consultar los controles, las cartas, las reliquias, el inventario y las señales de combate.'}];
 const GUIDE=[
  ['↔','Movimiento','WASD o flechas. En móvil, mueve el joystick izquierdo.'],
  ['◎','Apuntar y disparar','Mantén el botón principal o mueve el joystick derecho. Con Rayo Láser, suelta para disparar.'],
@@ -20,7 +20,9 @@ const GUIDE=[
 
 const prefs=readLocal('preferences',{});
 for(const k of Object.keys(visualPrefs))if(Number.isFinite(prefs[k]))visualPrefs[k]=clamp(prefs[k],0,1);
-GameMusic.setVolume(Number.isFinite(prefs.music)?prefs.music:.3);
+visualPrefs.music=Number.isFinite(prefs.music)?clamp(prefs.music,0,1):.3;
+visualPrefs.musicEnabled=prefs.musicEnabled!==false;
+GameMusic.setVolume(visualPrefs.music);GameMusic.setEnabled(visualPrefs.musicEnabled);
 let launchDialog=false;
 let activity=null;
 function checkpointActivity(force=false){
@@ -43,7 +45,7 @@ function setupLaunchUI(){
     const act=ACTS[index];if(mark)writeLocal('lastAct',act.version);
     el('newAct').hidden=readLocal('lastAct','')===ACTS.at(-1).version;
     el('actName').textContent='VERSIÓN '+act.version+(act.title?' — '+act.title.toUpperCase():'');
-    el('actVersion').textContent='';el('actHeading').textContent=act.label.toUpperCase();el('actIntro').textContent=act.description;
+    el('actVersion').textContent='';el('actHeading').textContent=act.label?.toUpperCase()||'';el('actHeading').hidden=!act.label;el('actIntro').textContent=act.description||act.summary||'';
     el('actPrev').hidden=index===0;el('actNext').hidden=index===ACTS.length-1;
   }
   const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
@@ -62,14 +64,18 @@ function setupLaunchUI(){
     }else if(page==='Audio y efectos'){
       for(const [k,label] of Object.entries({volume:'Volumen general',effects:'Efectos sonoros',music:'Música',shake:'Sacudidas de cámara',flash:'Destellos de pantalla',particles:'Partículas decorativas'})){
         const box=node('label',label),slider=node('input','');slider.type='range';slider.min=0;slider.max=100;slider.value=visualPrefs[k]*100;box.append(slider);body.append(box);
-        slider.oninput=()=>{visualPrefs[k]=Number(slider.value)/100;writeLocal('preferences',visualPrefs);if(k==='music')GameMusic.setVolume(visualPrefs.music);if(Sfx.master)Sfx.master.gain.value=.5*visualPrefs.volume*visualPrefs.effects;};
+        slider.oninput=()=>{visualPrefs[k]=Number(slider.value)/100;writeLocal('preferences',visualPrefs);GameMusic.setVolume(visualPrefs.music);if(Sfx.master)Sfx.master.gain.value=.5*visualPrefs.volume*visualPrefs.effects;};
       }
+      const toggle=node('input',''),label=node('label','Activar música');
+      toggle.type='checkbox';toggle.checked=visualPrefs.musicEnabled;
+      toggle.onchange=()=>{visualPrefs.musicEnabled=toggle.checked;GameMusic.setEnabled(toggle.checked);writeLocal('preferences',visualPrefs);};
+      label.append(toggle);body.append(label);
     }else if(page==='Estadísticas'){
       const stats=readLocal('stats',{});for(const [k,name] of Object.entries({sessions:'Partidas',time:'Tiempo jugado',level:'Mayor nivel',bosses:'Jefes derrotados',round:'Ronda de Boss Rush',wave:'Oleada superada',distance:'Distancia récord'})){
         body.append(node('p',name+' · '+(k==='time'?clockText(stats[k]||0):stats[k]||0)));
       }
     }else if(page==='Créditos'){body.append(node('p','Un proyecto de Ekarealoficial, construido con JavaScript, Canvas 2D, Web Audio, Node.js y WebSocket.'),node('p','Gracias a quienes ponen a prueba las peleas. La coreografía geométrica toma inspiración de Just Shapes & Beats, Geometry Dash, Terraria, Hollow Knight, Touhou y The Binding of Isaac.'));}
-    else {const act=ACTS[index];body.append(node('h3','VERSIÓN '+act.version+(act.title?' — '+act.title:'')),node('p',act.label+'. '+act.description));
+    else {const act=ACTS[index];body.append(node('h3','VERSIÓN '+act.version+(act.title?' — '+act.title:'')),node('p',[act.label,act.summary].filter(Boolean).join('. ')));
       for(const [category,items] of Object.entries(act.changes||{})){if(!Array.isArray(items)||!items.length)continue;body.append(node('h4',category.toUpperCase()));const list=node('ul','');for(const change of items)list.append(node('li',change));body.append(list);}}
     if(playMode!=='menu'&&page!=='Menú de partida')button('Volver al menú de partida',()=>open('Menú de partida'));
   }
@@ -77,7 +83,7 @@ function setupLaunchUI(){
   el('actPrev').onclick=()=>{index--;board(true);};el('actNext').onclick=()=>{index++;board(true);};
   for(const b of document.querySelectorAll('[data-launch]'))b.onclick=()=>open(b.dataset.launch);
   el('launchClose').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{launchDialog=false;});
-  window.addEventListener('keydown',e=>{if(playMode!=='menu'&&!state.over&&e.key.toLowerCase()==='p'&&!e.repeat&&!sandboxTab){
+  window.addEventListener('keydown',e=>{if(playMode!=='menu'&&playMode!=='battle'&&!state.over&&e.key.toLowerCase()==='p'&&!e.repeat&&!sandboxTab){
     e.preventDefault();if(dialog.open)dialog.close();else open('Menú de partida');
   }});
   window.addEventListener('pagehide',()=>checkpointActivity(true));

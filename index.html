@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cuadrado Superviviente XD</title>
-<meta name="description" content="Sobrevive a la Nación Círculo en un roguelike geométrico de jefes, cartas y multijugador.">
+<meta name="description" content="Acción geométrica con jefes, cartas acumulables y partidas para uno o varios jugadores.">
 <meta property="og:title" content="Cuadrado Superviviente XD · Versión 1.0">
 <meta property="og:description" content="Primera versión pública de Cuadrado Superviviente XD.">
 <meta property="og:image" content="https://ekarealoficial.github.io/Cuadrado-superviviente-xd/portada.png">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="menu.css?v=1.0.3">
+<link rel="stylesheet" href="menu.css?v=1.0.4">
 <style>
   html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#08080f; }
   canvas { display:block; cursor: none; }
@@ -23,7 +23,7 @@
     <div id="home">
       <div class="modeNav"><button id="solo">Singleplayer</button><button id="multi">Multijugador</button><button id="extrasButton">Extras</button>
       <button id="fullPlay" hidden>Pantalla completa · Horizontal</button><span id="fullStatus" role="status"></span></div>
-      <article id="actBoard"><div class="actCover" aria-hidden="true"><i></i><b></b></div><small id="actVersion"></small> <span id="newAct">NOVEDADES</span><h2 id="actName"></h2><h3 id="actHeading"></h3><p id="actIntro"></p><button id="actRead">Leer cambios</button><button id="actPrev" aria-label="Versión anterior">←</button><button id="actNext" aria-label="Versión siguiente">→</button></article>
+      <article id="actBoard"><div class="actCover" aria-hidden="true"><i></i><b></b></div><small id="actVersion"></small> <span id="newAct">NOVEDADES</span><h2 id="actName">VERSIÓN 1.0</h2><h3 id="actHeading">LANZAMIENTO INICIAL</h3><p id="actIntro">Primera versión pública de Cuadrado Superviviente XD.</p><button id="actRead">Historial de versiones</button><button id="actPrev" aria-label="Versión anterior">←</button><button id="actNext" aria-label="Versión siguiente">→</button></article>
       <nav class="homeLinks"><button data-launch="Contenido del juego">Contenido del juego</button><button data-launch="Cómo jugar">Cómo jugar</button><button data-launch="Audio y efectos">Audio y efectos</button><button data-launch="Estadísticas">Estadísticas</button><button data-launch="Créditos">Créditos</button><small>v1.0</small></nav>
     </div>
     <section id="extras" hidden>
@@ -35,7 +35,8 @@
       <button id="chaos"><i aria-hidden="true"></i>Caos Geométrico<small>Los modificadores cambian las reglas del combate.</small></button>
       <button id="daily"><i></i>Desafío diario<small>Una semilla para todos. Supera tu marca de hoy.</small></button>
       <button id="duel"><i></i>Duelo de jefes<small>Elige tu rival y consigue una medalla por tiempo y precisión.</small></button>
-      <button id="pursuit"><i></i>Persecución infinita<small>Cuatro Dash y una muralla que jamás se detiene.</small></button></div>
+      <button id="pursuit"><i></i>Persecución infinita<small>Cuatro Dash y una muralla que jamás se detiene.</small></button>
+      <button id="battleButton"><i aria-hidden="true"></i>Combate<small>Forma dos ejércitos de enemigos y jefes y observa la batalla.</small></button></div>
       <button data-back>Volver</button>
     </section>
     <form id="rushSetup" hidden><h2>Boss Rush</h2><p>Empieza con un jefe. Al herir a un jefe ganas parte de su XP. Derrótalo para recoger cuatro reliquias. Tras los individuales llegan duplas, tríos y grupos mayores.</p>
@@ -86,72 +87,106 @@
     <div id="touchSlots"></div></div>
   <section id="touchPanel" hidden aria-label="Opciones de partida"></section>
 </section>
+<section id="battlePanel" hidden aria-label="Controles de Combate">
+  <header><h2>Combate</h2><output id="battleRed"></output><progress id="battleHPred" max="1" aria-label="Vida del equipo rojo"></progress><span>VS</span><output id="battleBlue"></output><progress id="battleHPblue" max="1" aria-label="Vida del equipo azul"></progress><button id="battleExit">Extras</button></header>
+  <output id="battleStatus" role="status"></output>
+  <div id="battleEditor">
+    <label>Equipo <select id="battleTeam"><option value="red">Rojo</option><option value="blue">Azul</option></select></label>
+    <label>Unidad <select id="battleType"></select></label>
+    <label>Herramienta <select id="battleTool"><option>Colocar</option><option>Seleccionar</option><option>Eliminar</option><option>Cámara</option></select></label>
+    <button id="battleCopy">Duplicar selección</button><button id="battleClear">Limpiar equipo</button>
+    <button id="battleStart">Comenzar batalla</button>
+    <details><summary>Arena y ejércitos</summary>
+      <div class="battleFields">
+      <label>Tamaño <select id="battlePreset"><option value="">Personalizado</option><option value="1366x768">1366 × 768</option><option value="2000x1200">2000 × 1200</option><option value="3000x2000">3000 × 2000</option></select></label>
+      <label>Ancho <input id="battleW" type="number" min="640" max="5000"></label>
+      <label>Alto <input id="battleH" type="number" min="400" max="3600"></label>
+      <button id="battleResize">Cambiar arena</button>
+      <label><input id="battleFlip" type="checkbox"> Invertir lados</label>
+      <label><input id="battleFriendly" type="checkbox"> Fuego amigo</label>
+      <label>Presupuesto por equipo <input id="battleBudget" type="number" min="0" value="0" title="0 permite modo libre"></label>
+      <label>Unidades aleatorias <select id="battleRandomSize"><option value="8">Pequeño · 8</option><option value="24">Mediano · 24</option><option value="60">Grande · 60</option></select></label>
+      <button id="battleRandom">Generar ejército</button><button id="battleSave">Guardar</button><button id="battleLoad">Cargar</button>
+      </div>
+    </details>
+  </div>
+  <div id="battleObserver" hidden>
+    <button id="battlePause">Pausar</button>
+    <label>Velocidad <select id="battleSpeed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    <label><input id="battleBars" type="checkbox" checked> Barras de vida</label>
+    <label><input id="battleBoxes" type="checkbox"> Colisiones</label>
+    <button id="battleRestart">Reiniciar</button><button id="battleEdit">Editor</button>
+  </div>
+  <div class="battleCamera"><button id="battleZoomOut" aria-label="Alejar cámara">−</button><button id="battleZoomIn" aria-label="Acercar cámara">+</button><button id="battleFrame">Centrar</button></div>
+</section>
 <aside id="roomWait" class="panel" hidden><h2>Sala de espera</h2><p id="waitMembers"></p><button id="markReady"></button><button id="hostStart">Iniciar partida</button></aside>
 <output id="rushHUD" hidden></output><div id="rushBanner" hidden></div>
 <aside id="sessionHUD" hidden><output id="sandboxDebug" hidden></output><button id="labTool" hidden>Laboratorio</button><span id="playerInfo"></span> <button data-launch="Menú de partida" aria-label="Menú de partida">Menú</button> <button id="exit">Salir al menú</button></aside>
-<script defer src="src/config.js?v=1.0.3"></script>
-<script defer src="src/spatial.js?v=1.0.3"></script>
-<script defer src="src/entities.js?v=1.0.3"></script>
-<script defer src="src/bootstrap.js?v=1.0.3"></script>
-<script defer src="src/audio.js?v=1.0.3"></script>
-<script defer src="src/music.js?v=1.0.3"></script>
-<script defer src="src/act-cards.js?v=1.0.3"></script>
-<script defer src="src/geometry-cards.js?v=1.0.3"></script>
-<script defer src="src/geometry-card-art.js?v=1.0.3"></script>
-<script defer src="src/cards-data.js?v=1.0.3"></script>
-<script defer src="src/state.js?v=1.0.3"></script>
-<script defer src="src/input.js?v=1.0.3"></script>
-<script defer src="src/abilities.js?v=1.0.3"></script>
-<script defer src="src/world.js?v=1.0.3"></script>
-<script defer src="src/collision.js?v=1.0.3"></script>
-<script defer src="src/enemies.js?v=1.0.3"></script>
-<script defer src="src/combat.js?v=1.0.3"></script>
-<script defer src="src/cards.js?v=1.0.3"></script>
-<script defer src="src/laser.js?v=1.0.3"></script>
-<script defer src="src/death.js?v=1.0.3"></script>
-<script defer src="src/singular.js?v=1.0.3"></script>
-<script defer src="src/worm.js?v=1.0.3"></script>
-<script defer src="src/pattern-bosses.js?v=1.0.3"></script>
-<script defer src="src/encounter-patterns.js?v=1.0.3"></script>
-<script defer src="src/arena-patterns.js?v=1.0.3"></script>
-<script defer src="src/encore-data.js?v=1.0.3"></script>
-<script defer src="src/encore-score.js?v=1.0.3"></script>
-<script defer src="src/encore-world.js?v=1.0.3"></script>
-<script defer src="src/frontier.js?v=1.0.3"></script>
-<script defer src="src/encore-art.js?v=1.0.3"></script>
-<script defer src="src/arena-art.js?v=1.0.3"></script>
-<script defer src="src/encounter-art.js?v=1.0.3"></script>
-<script defer src="src/pattern-art.js?v=1.0.3"></script>
-<script defer src="src/encounter-difficulty.js?v=1.0.3"></script>
-<script defer src="src/boss.js?v=1.0.3"></script>
-<script defer src="src/difficulty.js?v=1.0.3"></script>
-<script defer src="src/lightning.js?v=1.0.3"></script>
-<script defer src="src/expansion.js?v=1.0.3"></script>
-<script defer src="src/simulation.js?v=1.0.3"></script>
-<script defer src="src/expansion-art.js?v=1.0.3"></script>
-<script defer src="src/singular-art.js?v=1.0.3"></script>
-<script defer src="src/boss-art.js?v=1.0.3"></script>
-<script defer src="src/renderer.js?v=1.0.3"></script>
-<script defer src="src/hud.js?v=1.0.3"></script>
-<script defer src="src/inventory.js?v=1.0.3"></script>
-<script defer src="src/cards-ui.js?v=1.0.3"></script>
-<script defer src="src/effects.js?v=1.0.3"></script>
-<script defer src="src/layout.js?v=1.0.3"></script>
-<script defer src="src/runtime-config.js?v=1.0.3"></script>
-<script defer src="src/training.js?v=1.0.3"></script>
-<script defer src="src/sandbox-tools.js?v=1.0.3"></script>
-<script defer src="src/sandbox.js?v=1.0.3"></script>
-<script defer src="src/shot-wire.js?v=1.0.3"></script>
-<script defer src="src/launch-options.js?v=1.0.3"></script>
-<script defer src="src/menu.js?v=1.0.3"></script>
-<script defer src="src/impact-view.js?v=1.0.3"></script>
-<script defer src="src/presentation.js?v=1.0.3"></script>
-<script defer src="src/touch.js?v=1.0.3"></script>
-<script defer src="src/act-modes.js?v=1.0.3"></script>
-<script defer src="src/extra-modes.js?v=1.0.3"></script>
-<script defer src="src/boss-rush.js?v=1.0.3"></script>
-<script defer src="src/boss-rush-bot.js?v=1.0.3"></script>
-<script defer src="src/launch-ui.js?v=1.0.3"></script>
-<script defer src="src/loop.js?v=1.0.3"></script>
+<script defer src="src/config.js?v=1.0.4"></script>
+<script defer src="src/spatial.js?v=1.0.4"></script>
+<script defer src="src/entities.js?v=1.0.4"></script>
+<script defer src="src/bootstrap.js?v=1.0.4"></script>
+<script defer src="src/audio.js?v=1.0.4"></script>
+<script defer src="src/music.js?v=1.0.4"></script>
+<script defer src="src/act-cards.js?v=1.0.4"></script>
+<script defer src="src/geometry-cards.js?v=1.0.4"></script>
+<script defer src="src/geometry-card-art.js?v=1.0.4"></script>
+<script defer src="src/cards-data.js?v=1.0.4"></script>
+<script defer src="src/state.js?v=1.0.4"></script>
+<script defer src="src/input.js?v=1.0.4"></script>
+<script defer src="src/abilities.js?v=1.0.4"></script>
+<script defer src="src/world.js?v=1.0.4"></script>
+<script defer src="src/collision.js?v=1.0.4"></script>
+<script defer src="src/enemies.js?v=1.0.4"></script>
+<script defer src="src/combat.js?v=1.0.4"></script>
+<script defer src="src/cards.js?v=1.0.4"></script>
+<script defer src="src/laser.js?v=1.0.4"></script>
+<script defer src="src/death.js?v=1.0.4"></script>
+<script defer src="src/singular.js?v=1.0.4"></script>
+<script defer src="src/worm.js?v=1.0.4"></script>
+<script defer src="src/pattern-bosses.js?v=1.0.4"></script>
+<script defer src="src/encounter-patterns.js?v=1.0.4"></script>
+<script defer src="src/arena-patterns.js?v=1.0.4"></script>
+<script defer src="src/encore-data.js?v=1.0.4"></script>
+<script defer src="src/encore-score.js?v=1.0.4"></script>
+<script defer src="src/encore-world.js?v=1.0.4"></script>
+<script defer src="src/frontier.js?v=1.0.4"></script>
+<script defer src="src/encore-art.js?v=1.0.4"></script>
+<script defer src="src/arena-art.js?v=1.0.4"></script>
+<script defer src="src/encounter-art.js?v=1.0.4"></script>
+<script defer src="src/pattern-art.js?v=1.0.4"></script>
+<script defer src="src/encounter-difficulty.js?v=1.0.4"></script>
+<script defer src="src/boss.js?v=1.0.4"></script>
+<script defer src="src/difficulty.js?v=1.0.4"></script>
+<script defer src="src/lightning.js?v=1.0.4"></script>
+<script defer src="src/expansion.js?v=1.0.4"></script>
+<script defer src="src/simulation.js?v=1.0.4"></script>
+<script defer src="src/expansion-art.js?v=1.0.4"></script>
+<script defer src="src/singular-art.js?v=1.0.4"></script>
+<script defer src="src/boss-art.js?v=1.0.4"></script>
+<script defer src="src/renderer.js?v=1.0.4"></script>
+<script defer src="src/hud.js?v=1.0.4"></script>
+<script defer src="src/inventory.js?v=1.0.4"></script>
+<script defer src="src/cards-ui.js?v=1.0.4"></script>
+<script defer src="src/effects.js?v=1.0.4"></script>
+<script defer src="src/layout.js?v=1.0.4"></script>
+<script defer src="src/runtime-config.js?v=1.0.4"></script>
+<script defer src="src/training.js?v=1.0.4"></script>
+<script defer src="src/sandbox-tools.js?v=1.0.4"></script>
+<script defer src="src/sandbox.js?v=1.0.4"></script>
+<script defer src="src/shot-wire.js?v=1.0.4"></script>
+<script defer src="src/launch-options.js?v=1.0.4"></script>
+<script defer src="src/battle.js?v=1.0.4"></script>
+<script defer src="src/battle-ui.js?v=1.0.4"></script>
+<script defer src="src/menu.js?v=1.0.4"></script>
+<script defer src="src/impact-view.js?v=1.0.4"></script>
+<script defer src="src/presentation.js?v=1.0.4"></script>
+<script defer src="src/touch.js?v=1.0.4"></script>
+<script defer src="src/act-modes.js?v=1.0.4"></script>
+<script defer src="src/extra-modes.js?v=1.0.4"></script>
+<script defer src="src/boss-rush.js?v=1.0.4"></script>
+<script defer src="src/boss-rush-bot.js?v=1.0.4"></script>
+<script defer src="src/launch-ui.js?v=1.0.4"></script>
+<script defer src="src/loop.js?v=1.0.4"></script>
 </body>
 </html>

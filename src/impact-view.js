@@ -4,6 +4,22 @@ const pendingContacts=new Map(), impactLights=[];
 let seenImpact=0;
 const confirmedDamage=[];
 const lastProvisional=new Map();
+function resetImpactView(){
+  pendingContacts.clear();lastProvisional.clear();earlyContacts.clear();
+  impactLights.length=confirmedDamage.length=0;seenImpact=0;visualFrame=-1;
+}
+function impactTarget(view,id){
+  const enemies=view.enemies||[];
+  const normal=enemies.find(e=>e.netId===id);
+  if(normal)return normal;
+  for(const boss of [view.boss,...(view.extraBosses||[])]){
+    if(!boss)continue;
+    if(boss.netId===id)return boss;
+    const parts=boss.pieces?boss.pieces.flatMap(piece=>piece.parts):boss.parts||[];
+    const part=parts.find(q=>q.netId===id);
+    if(part)return part;
+  }
+}
 function shotKey(s,owner){
   return s.volley!=null&&s.lane!=null?[owner,s.volley,s.batch||0,s.lane].join('/'):'net/'+s.netId;
 }
@@ -42,7 +58,7 @@ function presentConfirmedContacts(hits,now,current){
     pendingContacts.delete(key);
     if(current){
       earlyContacts.set(key,{hit,at:now});
-      const body=current.enemies.find(e=>e.netId===hit.targetId)||bossTargets().find(e=>e.netId===hit.targetId);
+      const body=impactTarget(current,hit.targetId);
       if(body&&Number.isFinite(hit.hp)){body.hp=hit.hp;body.hitFlash=.12;}
       if(hit.ended){
         for(const s of current.bullets)if(shotKey(s,s.shooterId)===key)s.occluded=true;
@@ -60,7 +76,7 @@ function reconcileContacts(next,now){
   for(const [key,{hit,at}] of earlyContacts){
     if(next.time>=hit.time||now-at>1000){earlyContacts.delete(key);continue;}
     // An HTTP fallback or queued full snapshot can predate a pushed result.
-    const target=next.enemies?.find(e=>e.netId===hit.targetId);
+    const target=impactTarget(next,hit.targetId);
     if(target&&Number.isFinite(hit.hp))target.hp=hit.hp;
     if(hit.ended){const shot=next.bullets.find(s=>shotKey(s,s.shooterId)===key);if(shot)shot.occluded=true;}
   }

@@ -277,3 +277,27 @@ test('Elegir dos veces la misma oferta no cobra la siguiente recompensa',()=>{
  assert.equal(r.snapshot('a').actionAck,2);assert.equal(r.snapshot('a').upgrades,1);
  assert.equal(r.snapshot('a').pendingLevelUps,s.pendingLevelUps-1);
 });
+
+test('Cantante y réplicas se replican en dos clientes con dueño y estado independientes',()=>{
+ const room=engine({difficulty:1,xp:1,seed:42,disabled:[...disabled,'worm']});
+ room.add('a',{name:'A'});room.add('b',{name:'B'});
+ const a=room.snapshot('a'),b=room.snapshot('b');
+ a.slots[0]='singer';b.slots[0]='army';
+ for(const [owner,id] of [[a,'singer'],[b,'army']]){
+   Object.assign(owner.specialCards[id],{totalCards:1,charges:1,maxCharges:1});
+ }
+ b.player.backShots=2;
+ b.drones.push({x:0,y:0,lines:1,bob:0,cd:0});
+ a.enemies.push({x:260,y:0,type:'tank',size:50,speed:0,hp:10000,maxHp:10000,wob:0,color:'#abc'});
+ room.input('a',{angle:0,dx:400,dy:0},[{kind:'slot',i:0,id:1}]);
+ room.input('b',{angle:0,fire:true},[{kind:'slot',i:0,id:1}]);
+ for(let i=0;i<105;i++)room.tick(1/30);
+ const A=room.snapshot('a'),B=room.snapshot('b');
+ assert.equal(A.player.actCasts[0].id,'singer');
+ assert.equal(B.peers[0].actCasts[0].id,'singer');
+ assert.ok(A.peers[0].army.kits.every(k=>k.drones.length===1));
+ assert.ok(A.bullets.some(shot=>shot.style==='army'&&shot.shooterId===B.selfId));
+ assert.ok(!A.bullets.some(shot=>shot.style==='army'&&shot.shooterId===A.selfId));
+ assert.ok(JSON.stringify(A).length>0);
+ assert.equal(A.enemies[0].hp,B.enemies[0].hp);
+});

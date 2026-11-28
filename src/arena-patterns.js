@@ -48,7 +48,7 @@ function rail(b,path,start,warn,run,extra={}){
 function curvedPath(p,q,bend,n=16){
   return Array.from({length:n+1},(_,i)=>{const u=i/n,v=mixPoint(p,q,u);v.y+=bend*Math.sin(Math.PI*u);return v;});
 }
-function targetForBeat(b,k){return roomTargets.length?roomTargets[((b.id||1)-1+k)%roomTargets.length]:state.player;}
+function targetForBeat(b,k){if(state.battle)return battleTarget(state.battle.owners.get(b.id)||b)||state.player;return roomTargets.length?roomTargets[((b.id||1)-1+k)%roomTargets.length]:state.player;}
 function stratifiedSpot(i,n,pad=48){
   const a=state.arena,cols=Math.ceil(Math.sqrt(n*a.w/a.h)),rows=Math.ceil(n/cols);
   return {x:a.x+pad+(a.w-2*pad)*((i%cols)+gameRand(.18,.82))/cols,

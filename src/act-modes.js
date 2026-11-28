@@ -36,7 +36,7 @@ function advancePursuit(m,dt){
   }
   tickScore(b,dt);b.events=b.events.filter(e=>e.end>=b.age);
   if(p.x-p.size/2<=b.x||scoreShapes(b).some(s=>s.live&&patternTouches(s,p)))damagePlayer(1);
-  if(m.distance>=m.nextUpgradeAt&&!state.cardChoices){m.nextUpgradeAt+=m.upgradeInterval;state.bonusPicks++;openCardSelection();}
+  if(m.distance>=m.nextUpgradeAt&&!state.cardChoices){m.nextUpgradeAt=(Math.floor(m.distance/m.upgradeInterval)+1)*m.upgradeInterval;state.bonusPicks++;openCardSelection();}
 }
 function drawPursuit(m){
   const b=m.wall,a=state.arena;ctx.fillStyle='#103b46';ctx.fillRect(a.x,a.y,58,a.h);

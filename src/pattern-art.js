@@ -133,6 +133,19 @@ function drawBossRemnants(){
   for(const z of state.remnants||[]){
     const t=clamp((state.time-z.born)/2,0,1);
     ctx.save();ctx.translate(z.x,z.y);ctx.globalAlpha=(1-t)**2;
+    if(LATE_ENEMIES.has(z.kind)){
+      const radius=z.kind==='gravityCore'?38*Math.sin(Math.PI*t):24+86*t;
+      for(let i=0;i<9;i++){
+        const angle=i*TAU/9+t*(i%2?1:-1),q=polarPoint({x:0,y:0},radius,angle);
+        ctx.save();ctx.translate(q.x,q.y);ctx.rotate(angle+t*4);ctx.fillStyle=i%3?z.color:'#fff5e8';
+        if(z.kind==='prismWanderer'){
+          ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-5,4);ctx.lineTo(-5,-4);ctx.closePath();ctx.fill();
+        }else strokeRing(0,0,4+t*7,z.color,2,.1,3.5);
+        ctx.restore();
+      }
+      strokeRing(0,0,12+80*t,z.color,2);
+      ctx.restore();continue;
+    }
     if(['rebound','twinCannon','pulseRing','erratic'].includes(z.kind)){
       const n=z.kind==='twinCannon'?2:z.kind==='pulseRing'?8:5;
       for(let i=0;i<n;i++){const a=i*TAU/n,p=polarPoint({x:0,y:0},8+57*t,a);

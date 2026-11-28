@@ -78,6 +78,7 @@ function initializeMenu(){
     el('setupTitle').textContent=multi?'Crear partida':'Singleplayer';show('setup');
   }
   el('extrasButton').onclick=()=>show('extras');
+  initializeBattleUI(()=>end('','extras'));
   el('rushButton').onclick=()=>{options.open('rush',el('rushSetup'));show('rushSetup');};
   for(const [id,name] of Object.entries(BOSS_NAMES)){
     const label=document.createElement('label'),box=document.createElement('input');
@@ -189,7 +190,7 @@ function initializeMenu(){
     try{
       const r=await roomRequest(creating?'create':'join',{code,settings:multiplayerSettings,profile});
       resetPresentation();actionSeq=0;queuedActions=[];
-      rules={...r.settings,color:profile.color};chunkCache.clear();state=r.state;netSession={code:r.code,token:r.token,shotFormat:1,impactFormat:1};start('online');
+      rules={...r.settings,color:profile.color};chunkCache.clear();resetImpactView();state=r.state;netSession={code:r.code,token:r.token,shotFormat:1,impactFormat:1};start('online');
       const session=netSession;
       let socket=null,live=false,lastFrameSent=0,seen=0,nextPing=0,nextAttempt=0,lastStateAt=0;
       let fallbackBusy=0,lastFallback=-Infinity;

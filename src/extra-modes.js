@@ -29,8 +29,8 @@ function siegePool(wave){
   if(wave>=5)pool.push('tackler','splitter','cannon');
   if(wave>=12)pool.push('invoker','frostMage','pulseRing','rebound');
   if(wave>=20)pool.push('juggernaut','erratic','dardante','twinCannon');
-  if(wave>=15)pool.push('piercer','prismWanderer');
-  if(wave>=20)pool.push('spectralCrown','gravityCore');
+  if(state.completedEncounters>=5)pool.push('piercer','prismWanderer');
+  if(state.completedEncounters>=6)pool.push('spectralCrown','gravityCore');
   return pool;
 }
 function updateSiege(m,dt){

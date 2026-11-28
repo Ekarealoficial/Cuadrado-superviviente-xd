@@ -956,7 +956,7 @@ test('Confirmación WebSocket adelanta el daño autoritativo y una instantánea 
 });
 
 test('Todos los recursos de código del menú solicitan la misma versión publicada',()=>{
- const html=fs.readFileSync('index.html','utf8'),version='1.0.3';
+ const html=fs.readFileSync('index.html','utf8'),version='1.0.4';
  const files=Array.from(html.matchAll(/(?:src|href)="((?:src\/[^"]+\.js|menu\.css)[^"]*)"/g),match=>match[1]);
  assert.ok(files.length>1);
  for(const file of files)assert.ok(file.endsWith('?v='+version),file);
@@ -998,4 +998,130 @@ test('Las nuevas rotaciones se desbloquean desde el quinto encuentro',()=>{
  assert.equal(run("Object.values(lateRotations).map(v=>v[1]).sort().join(',')"),'gravityCore,piercer,prismWanderer,spectralCrown');
  run("rules.disabled=['piercer','prismWanderer','spectralCrown','gravityCore'];state.completedEncounters=20;state.firstBossDefeatAt=0;state.unlockTimes=[0,0,0,0,0,0];state.time=500;for(let i=0;i<100;i++)assertLate=!['piercer','prismWanderer','spectralCrown','gravityCore'].includes(chooseEnemyType(500));");
  assert.equal(run('assertLate'),true);
+});
+
+test('Combate conserva el territorio, evita fuego amigo y llega a un empate real',()=>{
+  const run=game();
+  run("const arena=newBattle(1366,768);arena.placements=[{type:'normal',team:'red',x:-55,y:0},{type:'normal',team:'blue',x:55,y:0}];buildBattle(arena,'fight');const [red,blue]=state.enemies;");
+  assert.equal(run("battleHit(red,red,1)"),false);
+  run("for(let i=0;i<420;i++)advanceBattle(1/60)");
+  assert.equal(run('arena.phase'),'result');
+  assert.ok(['red','blue','draw'].includes(run('arena.winner')));
+  assert.equal(run('state.arena.w'),1366);
+  assert.equal(run('state.halfHearts'),run('START_HALF_HEARTS'));
+});
+
+test('Combate reutiliza el catálogo de jefes, actualiza sus fases e identifica invocaciones',()=>{
+  const run=game();
+  run(`const kinds=Object.keys(BOSS_NAMES);
+    for(const kind of kinds){
+      const battle=newBattle(2000,1200);
+      battle.placements=[{type:kind,team:'red',x:-240,y:0},{type:'boss',team:'blue',x:220,y:60}];
+      buildBattle(battle,'fight');
+      const boss=state.boss;
+      if(boss.kind!=='worm')boss.hp=boss.maxHp*.38;
+      for(let i=0;i<420;i++)advanceBattle(1/60);
+      renderBattle();
+    }
+    const battle=newBattle();
+    battle.placements=[{type:'invoker',team:'red',x:-170,y:0},{type:'tank',team:'blue',x:180,y:0}];
+    buildBattle(battle,'fight');state.enemies[0].shootCd=0;stepBattle(1/60);
+    globalThis.children=state.enemies.filter(e=>e.type==='normal'||e.type==='fast');
+  `);
+  assert.ok(run("children.length>0&&children.every(e=>e.team==='red')"));
+});
+
+test('Combate barre proyectiles rápidos y conserva el fuego amigo como opción',()=>{
+  const run=game();
+  run(`const battle=newBattle();battle.placements=[{type:'normal',team:'red',x:-190,y:0},
+    {type:'tank',team:'red',x:-65,y:0},{type:'tank',team:'blue',x:65,y:0}];buildBattle(battle,'fight');
+    const [source,ally,enemy]=state.enemies;stepBattle(1/60);
+    const shot={prevX:-150,prevY:0,x:120,y:0,r:6,battleOwner:source};
+    globalThis.first=battleShotContact(shot);
+    globalThis.clean=ally.hp===ally.maxHp&&enemy.hp<enemy.maxHp;
+    battle.friendly=true;globalThis.second=battleShotContact(shot);
+    globalThis.allyHit=ally.hp<ally.maxHp;
+  `);
+  for(const result of ['first','clean','second','allyHit'])assert.equal(run(result),true);
+});
+
+test('Persecución congela jugador, disparos y reloj en la cuenta atrás y evita cobrar hitos saltados',()=>{
+  const run=game();
+  run("playMode='pursuit';beginExtra('pursuit');state.player.x=65000;advancePursuit(state.extra,0);pickCard(state.cardChoices[0]);state.bullets.push({x:5,y:0,vx:120,vy:0,life:3,r:4});keys.d=true;update(.05)");
+  assert.equal(run('state.extra.nextUpgradeAt'),80000);
+  assert.equal(run('state.time'),0);
+  assert.equal(run('state.player.x'),65000);
+  assert.equal(run('state.bullets[0].x'),5);
+  assert.equal(run('state.extra.rewardCountdown'),2.95);
+});
+
+test('Los tiempos de desbloqueo de quinto y sexto encuentro llegan a las rotaciones reales',()=>{
+  const run=game();
+  run(`state.completedEncounters=4;state.firstBossDefeatAt=0;state.time=500;
+    spawnBoss();killBoss();state.time=540;spawnBoss();killBoss();state.time=600;
+    const observed=new Set();for(let i=0;i<3000;i++)observed.add(chooseEnemyType(state.time));
+  `);
+  assert.equal(run('state.unlockTimes[4]'),500);
+  assert.equal(run('state.unlockTimes[5]'),540);
+  assert.ok(run("[...LATE_ENEMIES].every(id=>observed.has(id))"));
+});
+
+test('Réplicas heredan salvas completas, láseres, drones y dardos sin volver a invocarse',()=>{
+  const run=game();
+  run(`const p=state.player;Object.assign(p,{shots:3,backShots:2,bounces:4,sizeLevel:3,persist:7,
+    homingChance:1,dupliChance:1,dupliCount:2,venom:2,laserCount:3});
+    state.drones.push({lines:2,x:0,y:0,bob:0,cd:0});
+    state.darts.push({x:0,y:0,bob:0,state:'follow',type:'normal'});
+    castGeometry('army',p,1,{x:150,y:0});geometryVolley(p,1,3);updateReplicaArmy(p,.16);
+    const replicaShots=state.bullets.filter(s=>s.style==='army');
+    fireLasers(.5);
+  `);
+  assert.equal(run('replicaShots.length'),10);
+  assert.ok(run('replicaShots.every(s=>s.bounces===4&&s.dupli===2&&s.homing&&s.venom===2&&s.persist===7&&s.r===7.6)'));
+  assert.equal(run('p.army.queue.length'),0);
+  assert.equal(run('p.army.kits.length'),2);
+  assert.ok(run('p.army.kits.every(k=>k.drones.length===1&&k.darts.length===1)'));
+  assert.equal(run('state.lasersFiring.length'),3);
+  assert.ok(run('state.lasersFiring.every(l=>l.count===3)'));
+});
+
+test('El canto anuncia ocho notas y entrega exactamente diez pulsos con escalado',()=>{
+  const run=game();
+  run(`const p=state.player,e=createEnemy('tank',500,0);
+    e.hp=e.maxHp=10000;state.enemies=[e];actCast('singer',p,3,{x:800,y:0});
+    const c=p.actCasts[0];
+    for(let i=0;i<300;i++)updateActCast(c,p,1/60);
+  `);
+  assert.equal(run('e.hp'),9575);
+  assert.equal(run("state.bossCues.filter(c=>c.name.startsWith('singerNote')).length"),8);
+  assert.equal(run("state.bossCues.filter(c=>c.name==='singerBlast').length"),1);
+  assert.equal(run('c.pulse'),10);
+});
+
+test('Un impacto adelantado de un módulo persiste hasta que llega su instantánea y no se arrastra a otra sala',()=>{
+  const run=game();
+  run(`const part={netId:4,hp:20};
+    const old={time:1,boss:{parts:[part]},enemies:[],bullets:[]};
+    const hit={seq:9,time:2,targetId:4,netId:1,contact:1,hp:8,ended:true,x:0,y:0,damage:12};
+    presentConfirmedContacts([hit],500,old);reconcileContacts(old,600);
+  `);
+  assert.equal(run('part.hp'),8);
+  run("resetImpactView();const next={enemies:[{netId:4,hp:20}],bullets:[]};presentConfirmedContacts([{...hit,seq:1,hp:16}],7,next)");
+  assert.equal(run('next.enemies[0].hp'),16);
+});
+
+test('Combate mantiene cuerpos y proyectiles identificados con 120 unidades y dos jefes',()=>{
+  const run=game();
+  run(`const battle=newBattle(2000,1200);
+    for(const [team,side] of [['red',-1],['blue',1]]){
+      battle.placements.push({type:team==='red'?'sovereign':'heart',team,x:side*250,y:0});
+      for(let i=0;i<60;i++)battle.placements.push({type:i%3?'shooter':'spectralCrown',team,x:side*(160+i%10*26),y:(Math.floor(i/10)-3)*68});
+    }
+    buildBattle(battle,'fight');
+    let peak=0;
+    for(let i=0;i<200;i++){stepBattle(1/60);peak=Math.max(peak,state.enemyBullets.length);}
+  `);
+  assert.ok(run('peak>100'));
+  assert.ok(run('battleUnits().every(e=>e.team&&Number.isFinite(e.hp))'));
+  assert.ok(run('state.enemyBullets.every(shot=>battleProjectileOwner(shot)?.team)'));
 });

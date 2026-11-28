@@ -92,12 +92,57 @@ function geometryVolley(p,cycles=1,lines=p.shots){
     for(let i=0;i<n;i++)spawnBullet(p.x,p.y,p.angle-.55+1.1*i/(n-1),820,{radius:3+p.sizeLevel*1.2,damage:Math.min(Number.MAX_VALUE,tides*(1+p.sizeLevel*.75)),style:'tide',bounces:p.bounces,homing:p.homingChance>0 && gameRandom()<p.homingChance});
     bossCue('tide',p);
   }
-  if(p.army)p.army.queue.push({angle:p.angle,cycles,lines,delay:.14});
+  if(p.army)p.army.queue.push({angle:p.angle,cycles,lines,tides,delay:.14});
+}
+const replicaKits=new WeakMap();
+function updateReplicaArmy(p,dt){
+  const army=p.army;
+  army.time-=dt;
+  if(army.time<=0){p.army=null;return;}
+  for(const volley of army.queue)volley.delay-=dt;
+  while(army.queue[0]?.delay<=0){
+    const volley=army.queue.shift();
+    for(let i=0;i<army.n&&state.bullets.length<playerBulletLimit(p);i++){
+      const origin=replicaOrbit(p,i,army.n);
+      fireVolleyFrom(p,origin,volley.angle,volley.lines,volley.cycles,{style:'army'});
+      if(p.tide&&volley.tides){
+        const rays=3+2*p.tide;
+        for(let j=0;j<rays&&state.bullets.length<playerBulletLimit(p);j++){
+          spawnBullet(origin.x,origin.y,volley.angle-.55+1.1*j/(rays-1),820,{
+            radius:3+p.sizeLevel*1.2,damage:volley.tides*(1+p.sizeLevel*.75),
+            style:'army',bounces:p.bounces,homing:gameRandom()<p.homingChance
+          });
+        }
+      }
+    }
+  }
+  // Each kit holds only the moving auxiliaries. Stats and projectile ownership stay with the player.
+  if(!state.drones.length&&!state.darts.length)return;
+  let kits=replicaKits.get(army);
+  if(!kits)replicaKits.set(army,kits=[]);
+  const count=army.n;
+  for(let i=0;i<count;i++){
+    const origin=replicaOrbit(p,i,count);
+    const kit=kits[i]||={drones:[],darts:[],dartTotal:-1};
+    for(const [key,sources] of [['drones',state.drones],['darts',state.darts]]){
+      const collection=kit[key];
+      if(key==='darts'&&kit.dartTotal===sources.length)continue;
+      if(key==='darts')kit.dartTotal=sources.length;
+      if(collection.length>sources.length)collection.length=sources.length;
+      while(collection.length<sources.length){
+        const original=sources[collection.length];
+        collection.push({...original,...origin,target:null,state:'follow',spectral:true});
+      }
+    }
+    update_drones(dt,origin,kit.drones,'army');
+    update_darts(dt,origin,kit.darts);
+  }
+  if(playMode!=='online'||state.ownerId)army.kits=replicaView({n:army.n,kits}).kits;
 }
 function castGeometry(id,p,n,aim){
   if(ACT_SPECIALS.some(c=>c[0]===id))actCast(id,p,n,aim);
   if(id==='crush')p.crush={...aim,age:0,r:110*(1+.15*(n-1)),damage:45*(1+.2*(n-1))};
-  if(id==='army')p.army={time:6+.5*(n-1),n:n+1,queue:[]};
+  if(id==='army')p.army={time:6+.5*(n-1),n:n+1,queue:[],kits:[]};
   if(id==='anchor')p.anchor={time:4+.5*(n-1),r:120*(1+.12*(n-1)),held:p.anchor?.held||[]};
   if(id==='needles')p.needles={time:6,n:6+2*n,tick:0,damage:1+.08*(n-1),angle:0};
   bossCue(id,p);
@@ -116,20 +161,7 @@ function updateGeometryCards(p,dt){
       if(Math.max(Math.abs(c.x-e.x),Math.abs(c.y-e.y))<c.r)moveWithWalls(e,(c.x-e.x)*dt*(c.age>=1?2.4:1.35)/(1+Math.max(0,(e.size-50)/100)),(c.y-e.y)*dt*(c.age>=1?2.4:1.35)/(1+Math.max(0,(e.size-50)/100)),currentWalls);
     }
   }
-  if(p.army){
-    const a=p.army;a.time-=dt;
-    for(const q of a.queue)q.delay-=dt;
-    while(a.queue.length && a.queue[0].delay<=0){
-      const q=a.queue.shift();
-      for(let i=0;i<a.n&&state.bullets.length<playerBulletLimit(p);i++){
-        const pos=replicaOrbit(p,i,a.n),lines=q.lines||1;
-        for(let j=0;j<lines&&state.bullets.length<playerBulletLimit(p);j++){
-          spawnBullet(pos.x,pos.y,q.angle+(j-(lines-1)/2)*.12,800,{radius:3+p.sizeLevel*1.2,style:'army',damage:Math.min(Number.MAX_VALUE,(q.cycles||1)*(1+p.sizeLevel*.5)),bounces:p.bounces,homing:gameRandom()<p.homingChance});
-        }
-      }
-    }
-    if(a.time<=0)p.army=null;
-  }
+  if(p.army)updateReplicaArmy(p,dt);
   if(p.anchor){
     const a=p.anchor;a.time-=dt;
     for(const list of [state.enemyBullets,state.enemyDarts]){
@@ -156,4 +188,12 @@ function updateGeometryCards(p,dt){
       bossCue('needlesBeat',p);
     }
   }
+}
+
+function replicaView(army){
+  if(!army)return null;
+  const position=({x,y,angle,type})=>({x,y,angle,type});
+  return {n:army.n,kits:army.kits?.map(kit=>({
+    drones:kit.drones.map(position),darts:kit.darts.map(position)
+  }))};
 }

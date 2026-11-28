@@ -1,55 +1,94 @@
 'use strict';
 const ICE_FALL=.65, ICE_BURST=.26;
 const iceVictims=new WeakMap();
+const LATE_ENEMIES=new Set(['piercer','prismWanderer','spectralCrown','gravityCore']);
+function lateSatellite(e,index,count,spread=0){
+  return polarPoint(e,e.size*(.53+spread),e.wob+index*TAU/count);
+}
 function updateLateEnemy(e,p,dt,travel,d){
-  if(!['piercer','prismWanderer','spectralCrown','gravityCore'].includes(e.type))return false;
+  if(!LATE_ENEMIES.has(e.type))return false;
   e.hitFlash=Math.max(0,e.hitFlash-dt);e.wob+=dt*2.8;e.shootCd-=dt;
   const aim=Math.atan2(p.y-e.y,p.x-e.x);
   const move=(a,s)=>moveWithWalls(e,Math.cos(a)*s*travel,Math.sin(a)*s*travel,currentWalls);
-  const fire=(a,s=270,r=5)=>state.enemyBullets.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r,tint:e.color,life:4,damage:1,streak:true});
+  const fire=(a,s=270,r=5,origin=e)=>state.enemyBullets.push({...point(origin),vx:Math.cos(a)*s,vy:Math.sin(a)*s,r,tint:e.color,life:4,damage:1,streak:true,triangle:e.type==='prismWanderer'});
   if(e.type==='piercer'){
     if(e.phase==='aim'){
       e.phaseTimer-=dt;
       if(e.phaseTimer<=0){e.phase='dash';e.phaseTimer=.34;spawnParticles(e.x,e.y,12,'#82ffff');}
     }else if(e.phase==='dash'){
       move(e.heading,880);e.phaseTimer-=dt;
+      if(state.time>(e.trailAt||0)){spawnParticles(e.x,e.y,2,'#66ffff',.45);e.trailAt=state.time+.035;}
       if(e.phaseTimer<=0){for(let i=0;i<6;i++)fire(i*TAU/6,255,5);e.phase='recover';e.phaseTimer=.48;}
     }else if(e.phase==='recover'){
       e.phaseTimer-=dt;if(e.phaseTimer<=0){e.phase='hunt';e.shootCd=1.25;}
     }else{
       e.heading=aim+Math.sin(e.wob*2)*.22;move(e.heading,e.speed);
-      if(d<650&&e.shootCd<=0){e.heading=aim;e.phase='aim';e.phaseTimer=.42;spawnParticles(e.x,e.y,7,'#54fafa');Sfx.play('piercerWindup',75);}
+      if(d<650&&e.shootCd<=0){e.heading=aim;e.phase='aim';e.phaseTimer=.42;spawnParticles(e.x,e.y,7,'#54fafa');bossCue('piercerWindup',e);}
     }
   }else if(e.type==='prismWanderer'){
     if(e.phase==='split'){
       e.phaseTimer-=dt;
-      if(e.phaseTimer<=0){for(let i=-1;i<=1;i++)fire(e.heading+i*.42,285,6);e.phase='orbit';e.shootCd=2.1;}
+      if(e.phaseTimer<=0){
+        for(let i=0;i<3;i++){
+          const origin=lateSatellite(e,i,3,.56),angle=e.heading+(i-1)*.46;
+          for(let j=-1;j<=1;j++)fire(angle+j*.13,285+20*i,6,origin);
+        }
+        e.phase='orbit';e.shootCd=2.1;
+      }
     }else{
       const tangent=aim+Math.PI/2+Math.sin(e.wob)*.18;
-      move(tangent+(d>410?-.2:d<285?Math.PI-.2:0),e.speed);
-      if(e.shootCd<=0&&d<720){e.heading=aim;e.phase='split';e.phaseTimer=.56;spawnParticles(e.x,e.y,8,'#f49cff');Sfx.play('prismSplit',75);}
+      move(d>410?aim+.82:d<285?aim+2.55:tangent,e.speed);
+      if(e.shootCd<=0&&d<720){
+        e.volley=(e.volley||0)+1;
+        if(e.volley%3){for(let i=-2;i<=2;i++)fire(aim+i*.16,290,6);e.shootCd=1.25;}
+        else{e.heading=aim;e.phase='split';e.phaseTimer=.56;spawnParticles(e.x,e.y,8,'#f49cff');bossCue('prismSplit',e);}
+      }
     }
   }else if(e.type==='spectralCrown'){
     if(d>330)move(aim,e.speed*.72);
     if(e.phase==='volley'){
       e.phaseTimer-=dt;
-      if(e.phaseTimer<=0){const count=14,gap=Math.floor((e.volley||0)%count);for(let i=0;i<count;i++)if(i!==gap&&i!==(gap+1)%count)fire(e.heading+i*TAU/count+state.time*.13,225,5);e.volley=(e.volley||0)+1;e.phase='drift';e.shootCd=2.45;}
-    }else if(e.shootCd<=0&&d<850){e.heading=aim;e.phase='volley';e.phaseTimer=.62;Sfx.play('crownVolley',75);}
+      if(e.phaseTimer<=0){
+        const ring=e.ring||0,count=14,gap=Math.floor((e.volley||0)%count);
+        for(let i=0;i<count;i++)if(i!==gap&&i!==(gap+1)%count){
+          const origin=ring===2?lateSatellite(e,i%8,8,.42):e;
+          fire(e.heading+i*TAU/count+ring*.24,195+ring*35,5,origin);
+        }
+        e.ring=ring+1;e.phaseTimer=.23;
+        if(e.ring===3){e.volley=(e.volley||0)+1;e.phase='drift';e.shootCd=2.45;}
+      }
+    }else if(e.shootCd<=0&&d<850){e.heading=aim;e.phase='volley';e.ring=0;e.phaseTimer=.62;bossCue('crownVolley',e);}
   }else{
-    if(d>410)move(aim,e.speed);
-    if(d<245){const pull=34*clamp((245-d)/245,0,1)*dt;moveWithWalls(p,(e.x-p.x)/(d||1)*pull,(e.y-p.y)/(d||1)*pull,currentWalls);}
-    if(e.phase==='surge'){
-      e.phaseTimer-=dt;if(e.phaseTimer<=0){const count=14,gap=Math.floor(gameRandom()*count),offset=gameRandom()*TAU;for(let i=0;i<count;i++)if(i!==gap&&i!==(gap+1)%count)fire(offset+i*TAU/count,250,6);e.phase='drift';e.shootCd=2.6;spawnParticles(e.x,e.y,16,'#ffbb77');}
-    }else if(e.shootCd<=0&&d<780){e.phase='surge';e.phaseTimer=.88;Sfx.play('gravitySurge',75);}
+    if(d>350)move(aim,e.speed);
+    const charging=e.phase==='surge',radius=charging?245:164,force=charging?185:38;
+    const pull=target=>{
+      const dx=e.x-target.x,dy=e.y-target.y,range=Math.hypot(dx,dy);
+      if(range<1||range>=radius)return null;
+      return {x:dx/range*force*(1-range/radius),y:dy/range*force*(1-range/radius)};
+    };
+    const pullPlayer=p=>{const v=pull(p);if(v)moveWithWalls(p,v.x*dt,v.y*dt,currentWalls);};
+    if(state.battle){
+      for(const unit of battleGrid.query(e.x,e.y,radius))if(battleOpposes(e,unit))pullPlayer(unit);
+    }else for(const player of roomTargets.length?roomTargets:[p])pullPlayer(player);
+    for(const shot of bulletGrid.query(e.x,e.y,radius)){
+      const v=pull(shot);if(v){shot.vx+=v.x*dt*3;shot.vy+=v.y*dt*3;}
+    }
+    if(charging){
+      e.phaseTimer-=dt;
+      if(e.phaseTimer<=0){
+        for(let i=0;i<20;i++)if(i%5>1)fire(e.heading+i*TAU/20,285,6);
+        e.phase='drift';e.shootCd=2.6;spawnParticles(e.x,e.y,16,'#ffbb77');bossCue('gravityBurst',e);
+      }
+    }else if(e.shootCd<=0&&d<780){e.phase='surge';e.phaseTimer=1.8;e.heading=aim-.2;bossCue('gravitySurge',e);}
   }
-  if(d>Math.max(W,H)+1000)state.enemies.splice(state.enemies.indexOf(e),1);
+  if(!state.battle&&d>Math.max(W,H)+1000)state.enemies.splice(state.enemies.indexOf(e),1);
   return true;
 }
 function updateExpansionEnemy(e,p,dt,travel,d){
   if(updateLateEnemy(e,p,dt,travel,d))return true;
   if(['pulseRing','erratic','twinCannon','rebound'].includes(e.type)){
     updateAdvancedEnemy(e,p,dt,travel,d);
-    if(d>Math.max(W,H)+900)state.enemies.splice(state.enemies.indexOf(e),1);
+    if(!state.battle&&d>Math.max(W,H)+900)state.enemies.splice(state.enemies.indexOf(e),1);
     return true;
   }
   if(!['cannon','tackler','frostMage'].includes(e.type))return false;
@@ -60,7 +99,7 @@ function updateExpansionEnemy(e,p,dt,travel,d){
   if(e.type==='tackler'){
     e.phase ||= 'group';
     if(e.phase==='group'){
-      const ally=enemyGrid.query(e.x,e.y,360).find(v=>v!==e && v.type==='tackler');
+      const ally=enemyGrid.query(e.x,e.y,360).find(v=>v!==e && v.type==='tackler' && (!state.battle||e.team===v.team));
       walk(ally?Math.atan2(ally.y-e.y,ally.x-e.x):a,e.speed);
       if(e.shootCd<=0 && d<700){e.remaining=4+Math.floor(gameRandom()*2);e.phase='aim';e.heading=a;e.shootCd=.42;}
     }else if(e.phase==='aim'){
@@ -92,7 +131,7 @@ function updateExpansionEnemy(e,p,dt,travel,d){
       e.shootCd=3.6;
     }
   }
-  if(d>Math.max(W,H)+900)state.enemies.splice(state.enemies.indexOf(e),1);
+  if(!state.battle&&d>Math.max(W,H)+900)state.enemies.splice(state.enemies.indexOf(e),1);
   return true;
 }
 function inversionVisible(b){

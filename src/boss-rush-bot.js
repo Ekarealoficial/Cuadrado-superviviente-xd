@@ -6,7 +6,7 @@ const botDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function botPriority(id){
   const p=state.player,missing=state.maxHalfHearts-state.halfHearts;
   const value={
-    nullArc:state.enemyBullets.length>24?17:11,omega:16,starTide:14,resNet:state.groupSize>1?17:12,
+    singer:15, nullArc:state.enemyBullets.length>24?17:11,omega:16,starTide:14,resNet:state.groupSize>1?17:12,
     dashPulse:state.specialCards.dash.totalCards?13:5,survival:missing?12:8,
     refract:p.bounces?13:5,saturation:state.groupSize>1?13:8,returnShot:9+p.shots*.2,capacitor:12,compression:10,
     activeHeal:16+missing,kame:16,reverse:15,frames:14,dash:12,blink:10,timeBreak:12,
@@ -297,6 +297,7 @@ function rushBotControl(){
     for(const id of ['timeBreak','frames','plasma','anchor'])if(botUse(id,p))return r.intent;
   }
   if(target && scene.moving.length>=8 && still.risk>25 && (botUse('reverse',aim)||botUse('nullArc',aim)))return r.intent;
+  if(target&&botDistance(target,p)<850&&route.imminent<25&&botUse('singer',aim))return r.intent;
   if(target && botDistance(target,p)<1100)for(const id of ['omega','resNet','starTide','kame','crush','army','needles','thunderRain']){
     if(botUse(id,aim))break;
   }

@@ -10,6 +10,9 @@ function loop(now) {
   if (dt > 0.05) dt = 0.05;
   if(playMode!=='menu')updateLens(dt);
   if(mobileDevice)updateTouchUI();
+  if(playMode==='battle'){
+    advanceBattle(dt);syncBattleUI();renderBattle();requestAnimationFrame(loop);return;
+  }
   if (playMode !== 'menu') {
     if(launchDialog && playMode!=='online'){requestAnimationFrame(loop);return;}
     if(playMode==='rush'){

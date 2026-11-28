@@ -1,6 +1,6 @@
 # Cuadrado Superviviente XD
 
-Roguelike geométrico para escritorio y móvil. El último cuadrado libre se enfrenta a la Nación Círculo con cartas acumulables, cinco ranuras de habilidades y dieciséis jefes. El tablón del menú reúne las novedades de cada Acto.
+Roguelike geométrico para escritorio y móvil con cartas acumulables, cinco ranuras de habilidades y dieciséis jefes. El tablón del menú presenta el juego y permite consultar el historial de versiones.
 
 [Jugar en GitHub Pages](https://ekarealoficial.github.io/Cuadrado-superviviente-xd/)
 
@@ -36,9 +36,10 @@ En multijugador el mundo continúa mientras consultas los menús. Dash y Distors
 - **Caos Geométrico.** Elige el conjunto de modificadores, su frecuencia y duración. Puedes habilitar una segunda regla compatible después de tres minutos.
 - **Desafío diario.** La fecha UTC determina la semilla, los enemigos, cuatro jefes y tres modificadores. Dura diez minutos. La simulación utiliza pasos de 1/60 s y el mismo campo lógico en los distintos dispositivos.
 - **Duelo de jefes.** Selecciona un jefe, dificultad y semilla. Las medallas consideran el tiempo y el daño recibido. El mejor intento por jefe y dificultad se ordena por segundos de combate más diez segundos por cada medio corazón de daño.
-- **Persecución infinita.** Corre delante de la muralla, atraviesa las puertas y aprovecha cuatro cartas de Dash. Cada 900 píxeles de avance obtienes una elección de carta. La distancia determina la presión del corredor.
+- **Persecución infinita.** Corre delante de la muralla, atraviesa las puertas y aprovecha cuatro cartas de Dash. Cada 20.000 píxeles de avance obtienes una elección de carta. Puedes cambiar el intervalo a 10.000 o 35.000 antes de empezar. La simulación se detiene al elegir y vuelve tras una cuenta atrás. La distancia determina la presión del corredor.
+- **Combate.** Diseña dos ejércitos rojos y azules con enemigos o jefes y observa cómo se enfrentan. El editor funciona con clic o toque y ofrece tamaños de arena, selección agrupada, guardado local y un presupuesto opcional. Durante la batalla, arrastra para mover la cámara o toca una unidad para seguirla.
 
-Estadísticas, récords, preferencias y último Acto leído se guardan por navegador. Si el almacenamiento está bloqueado, la partida sigue funcionando y esos datos pueden perderse al salir. La semilla reproduce la aleatoriedad de la simulación con las mismas entradas y pasos. La fecha del desafío cambia a medianoche UTC.
+Estadísticas, récords, preferencias y última versión leída se guardan por navegador. Si el almacenamiento está bloqueado, la partida sigue funcionando y esos datos pueden perderse al salir. La semilla reproduce la aleatoriedad de la simulación con las mismas entradas y pasos. La fecha del desafío cambia a medianoche UTC.
 
 ## Salas y despliegue
 
@@ -46,7 +47,7 @@ El navegador anticipa movimiento, disparos y contactos. Cada participante recibe
 
 Cada sala ejecuta su simulación y serializa sus instantáneas en un hilo de Node independiente. `MAX_ROOMS` ajusta la capacidad simultánea, con ocho salas de forma predeterminada. `ALLOWED_ORIGINS` admite una lista separada por comas. `GET /health` devuelve versión y cantidad de salas. WebSocket es el transporte principal. El respaldo HTTP reintenta las acciones pendientes y las confirma por número.
 
-La partida admite interrupciones breves en la misma pestaña. Una sesión caduca tras unos 20 segundos sin actividad. Cerrar la última sesión, reiniciar Render o desplegar otra versión borra las salas en memoria. El plan gratuito puede suspenderse por inactividad. La primera conexión puede tardar mientras arranca. Para publicar un Acto, despliega la misma revisión del cliente en Pages y del servidor en Render, verifica `/health` y prueba crear y unirse a una sala desde Pages.
+La partida admite interrupciones breves en la misma pestaña. Una sesión caduca tras unos 20 segundos sin actividad. Cerrar la última sesión, reiniciar Render o desplegar otra versión borra las salas en memoria. El plan gratuito puede suspenderse por inactividad. La primera conexión puede tardar mientras arranca. Para publicar una versión, despliega la misma revisión del cliente en Pages y del servidor en Render, verifica `/health` y prueba crear y unirse a una sala desde Pages.
 
 ## Verificación
 

@@ -38,9 +38,12 @@ function update(dt, worldStep = true, commands = null) {
   if (state.over) { state.overTimer += dt; return; }
   if (playMode !== 'online' && (state.cardChoices || state.inventoryOpen)) return;
 
+  if(state.extra?.id==='pursuit'&&state.extra.rewardCountdown>0){
+    updateExtra(dt);return;
+  }
   if (worldStep) {
     state.time += dt;
-    if(state.extra){updateExtra(dt);if(state.over)return;}
+    if(state.extra){updateExtra(dt);if(state.over||state.extra.id==='pursuit'&&state.cardChoices)return;}
     while(state.remnants?.length && state.time-state.remnants[0].born>2)state.remnants.shift();
     while(state.bossCues.length && state.time-state.bossCues[0].time>1.25)state.bossCues.shift();
   }
@@ -673,13 +676,14 @@ function update_spawning(dt) {
 
 }
 
-function update_enemyAI(dt) {
+function update_enemyAI(dt, only=null) {
   const p=state.player;
   // IA enemigos
-  refreshSpatialIndexes();
+  if(!only)refreshSpatialIndexes();
   const despawnDist = Math.max(W, H) * 1.0 + 900;
-  for (let i = state.enemies.length - 1; i >= 0; i--) {
+  for (let i = only ? state.enemies.indexOf(only) : state.enemies.length - 1; i >= 0; i--) {
     const e = state.enemies[i];
+    if(only&&e!==only)break;
     if (!e) continue;
     if(e.training){Object.assign(e,e.training.origin);continue;}
     const travel = moveTime(e,dt)*(hasModifier('haste')?1.6:1);
@@ -789,6 +793,7 @@ function update_enemyAI(dt) {
       }
     } else if (e.type === 'juggernaut') {
       if (e.jState === 'idle') {
+        if(state.battle&&distToPlayer>690)moveWithWalls(e,toPx/distToPlayer*120*travel,toPy/distToPlayer*120*travel,currentWalls);
         e.jTimer -= dt;
         if (e.jTimer <= 0 && distToPlayer < 900) {
           e.jState = 'charging';
@@ -822,7 +827,7 @@ function update_enemyAI(dt) {
       moveWithWalls(e, nx * e.speed * travel, ny * e.speed * travel, currentWalls);
     }
     if (e.hitFlash > 0) e.hitFlash -= dt;
-    if (distToPlayer > despawnDist) state.enemies.splice(i, 1);
+    if (!state.battle && distToPlayer > despawnDist) state.enemies.splice(i, 1);
   }
 
 
@@ -1022,19 +1027,19 @@ function update_contactDamage(dt) {
 
 }
 
-function update_drones(dt) {
+function update_drones(dt, center=state.player, drones=state.drones, style) {
   const p=state.player;
   // Drones
-  if (state.drones.length > 0) {
-    const N = state.drones.length;
+  if (drones.length > 0) {
+    const N = drones.length;
     const baseR = 62 + Math.max(0, (N - 6) * 3);
     for (let i = 0; i < N; i++) {
-      const d = state.drones[i];
+      const d = drones[i];
       d.bob += dt * 3.5;
       const orbitAngle = (i / N) * TAU + TAU * 0.25 + Math.sin(d.bob * 0.4) * 0.05;
       const orbitR = baseR + Math.sin(d.bob) * 3;
-      const tx = p.x + Math.cos(orbitAngle) * orbitR;
-      const ty = p.y + Math.sin(orbitAngle) * orbitR;
+      const tx = center.x + Math.cos(orbitAngle) * orbitR;
+      const ty = center.y + Math.sin(orbitAngle) * orbitR;
       const kf = 1 - Math.exp(-9 * dt);
       d.x += (tx - d.x) * kf;
       d.y += (ty - d.y) * kf;
@@ -1047,12 +1052,12 @@ function update_drones(dt) {
           const total = (n - 1) * spread;
           const baseRadius = 4 + p.sizeLevel * 1.2;
           const baseDamage = 1 + Math.floor(p.sizeLevel * 0.75);
-          for (let j = 0; j < n; j++) {
+          for (let j = 0; j < n && state.bullets.length<playerBulletLimit(p); j++) {
             const a = d.angle - total/2 + j*spread + (gameRandom() - 0.5) * 0.02;
             const isHoming = gameRandom() < p.homingChance;
             const isDupli = gameRandom() < p.dupliChance;
             spawnBullet(d.x + Math.cos(a)*10, d.y + Math.sin(a)*10, a, 820, {
-              drone: true, bounces: p.bounces, homing: isHoming,
+              style, drone: true, bounces: p.bounces, homing: isHoming,
               dupli: isDupli ? p.dupliCount : 0,
               damage: baseDamage, radius: baseRadius
             });
@@ -1067,11 +1072,10 @@ function update_drones(dt) {
 
 }
 
-function update_darts(dt) {
-  const p=state.player;
+function update_darts(dt, p=state.player, darts=state.darts) {
   // Dardos jugador
-  for (let i = 0; i < state.darts.length; i++) {
-    const d = state.darts[i];
+  for (let i = 0; i < darts.length; i++) {
+    const d = darts[i];
     if (d.target) {
       const stillValid = (state.enemies.indexOf(d.target) !== -1) || isBossOrBall(d.target);
       if (!stillValid) { d.target = null; d.state = 'return'; }
@@ -1083,7 +1087,7 @@ function update_darts(dt) {
       if (nearest && dist2 < 450*450) { d.target = nearest; d.state = 'hunt'; }
       else {
         d.bob += dt * 3;
-        const baseAngle = (i / Math.max(1, state.darts.length)) * TAU + state.time * 1.5;
+        const baseAngle = (i / Math.max(1, darts.length)) * TAU + state.time * 1.5;
         const tx = p.x + Math.cos(baseAngle) * 45;
         const ty = p.y + Math.sin(baseAngle) * 45;
         d.x += (tx - d.x) * Math.min(1, 12*dt);
@@ -1121,7 +1125,7 @@ function update_darts(dt) {
               expansionHit(boss,3*factor);
             }
           }
-          state.darts.splice(i, 1);
+          darts.splice(i, 1);
           i--;
           continue;
         } else {

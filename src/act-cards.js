@@ -39,7 +39,7 @@ function beginReturn(b,p,surface=null){
 }
 function actCast(id,p,n,aim){
   const cast={id,n,aim:point(aim),age:0,next:0,sent:0,angle:angleTo(p,aim),nodes:[],arcs:[]};
-  if(id==='singer'){cast.performer={x:p.x-Math.cos(cast.angle)*50,y:p.y-Math.sin(cast.angle)*50};cast.hits=new WeakMap();cast.next=3;cast.fireUntil=0;cast.tick=0;}
+  if(id==='singer'){cast.performer={x:p.x-Math.cos(cast.angle)*50,y:p.y-Math.sin(cast.angle)*50};cast.note=0;cast.pulse=0;cast.fireUntil=4.5;}
   if(id==='starTide'){
     const a=state.arena||{x:p.x-W/2,y:p.y-H/2,w:W,h:H};
     for(let j=0;j<12;j++){const side=j%4,t=(Math.floor(j/4)+.5)/3;
@@ -56,8 +56,8 @@ function advanceArc(c,arc,dt){
     return d+r>=old-6&&d-r<=arc.radius+6&&(dx*Math.cos(c.angle)+dy*Math.sin(c.angle))>=d*Math.cos(arc.spread);
   };
   const seen=arcHits.get(arc);
-  for(const e of state.enemies.concat(bossTargets()))if(!seen.has(e)&&within(e)){seen.add(e);expansionHit(e,7);}
-  state.enemyBullets=state.enemyBullets.filter(s=>{if(seen.has(s)||!within(s))return true;seen.add(s);return !wearProjectile(s,100);});
+  for(const e of state.enemies.concat(bossTargets()))if(!seen.has(e)&&within(e)){seen.add(e);expansionHit(e,30*(1+.14*(c.n-1)));}
+  state.enemyBullets=state.enemyBullets.filter(s=>{if(seen.has(s)||!within(s))return true;seen.add(s);return !wearProjectile(s,100*(1+.10*(c.n-1)));});
 }
 function updateActCast(c,p,dt){
   c.age+=dt;
@@ -65,7 +65,7 @@ function updateActCast(c,p,dt){
   if(c.id==='nullArc'){
     if(!c.directHits)c.directHits=new WeakSet();
     if(!c.slash&&c.age>=.2){
-      c.slash=true;Sfx.play('laser',90);
+      c.slash=true;bossCue('nullArcSlash',p);
       const strength=65*(1+.1*(c.n-1));
       for(const e of state.enemies.concat(bossTargets())){
         const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy),a=Math.atan2(dy,dx),delta=Math.atan2(Math.sin(a-c.angle),Math.cos(a-c.angle));
@@ -78,7 +78,9 @@ function updateActCast(c,p,dt){
   }
   if(c.id==='omega'){
     if(c.age<1)return true;
-    const radius=36*(1+.12*(c.n-1));spawnSkillShot(p,angleTo(p,c.aim),1100,radius,100*(1+.25*(c.n-1)),'omega');
+    const radius=36*(1+.12*(c.n-1));
+    const origin=polarPoint(p,p.size/2+radius*.7,c.angle);
+    spawnSkillShot(origin,c.angle,1100,radius,100*(1+.25*(c.n-1)),'omega');
     bossCue('omegaFire',p);return false;
   }
   if(c.id==='starTide'){
@@ -96,41 +98,44 @@ function updateActCast(c,p,dt){
     const q=c.nodes[i]||=point(p);q.x+=(dest.x-q.x)*Math.min(1,dt*7);q.y+=(dest.y-q.y)*Math.min(1,dt*7);
   }
   if(c.age>=c.next){
-    for(const e of targets)if(c.nodes.some((a,i)=>{const b=c.nodes[(i+1)%n];return bulletEntry({prevX:a.x,prevY:a.y,x:b.x,y:b.y},e,e.size/2+5)!==Infinity;}))expansionHit(e,10*(1+.15*(c.n-1)));
+    for(const e of targets)if(c.nodes.some((a,i)=>{const b=c.nodes[(i+1)%n];return bulletEntry({prevX:a.x,prevY:a.y,x:b.x,y:b.y},e,e.size/2+5)!==Infinity;})){expansionHit(e,10*(1+.15*(c.n-1)));spawnParticles(e.x,e.y,3,'#dfb7ff',.45);}
     c.next+=.28;
   }
   return c.age<5;
 }
-function updateSingerCast(c,p,dt){
+const SINGER_NOTES=[392,494,587,659,784,587,698,880];
+const SINGER_TIMES=[0,.34,.70,1.06,1.43,1.82,2.2,2.56];
+function singerReach(){return state.arena?Math.hypot(state.arena.w,state.arena.h)+100:Math.hypot(W,H)*1.6;}
+function updateSingerCast(c,p){
   const singer=c.performer;
   if(c.age<3){
     singer.x=p.x-Math.cos(c.angle)*50;singer.y=p.y-Math.sin(c.angle)*50;
-    c.tick-=dt;if(c.tick<=0){Sfx.play('singerNote',0);c.tick=.42;}
-    return true;
   }
-  if(!c.fireUntil){c.fireUntil=c.age+1.5;bossCue('singerBlast',singer);}
-  const width=52*(1+.15*(c.n-1)),damage=250*(1+.35*(c.n-1))/10;
-  const dx=Math.cos(c.angle),dy=Math.sin(c.angle);
-  const targets=state.enemies.concat(bossTargets());
-  c.tick-=dt;
-  if(c.tick<=0){
-    c.tick=.15;
-    for(const e of targets){
-      const along=(e.x-singer.x)*dx+(e.y-singer.y)*dy;
-      const cross=Math.abs((e.x-singer.x)*dy-(e.y-singer.y)*dx);
-      if(along>=0&&along<=Math.max(W,H)*1.4&&cross<=width/2+e.size/2&&c.hits.get(e)!==Math.floor((c.age-3)/.15)){
-        c.hits.set(e,Math.floor((c.age-3)/.15));expansionHit(e,damage);e.hitFlash=.1;
-      }
+  while(c.note<SINGER_TIMES.length&&c.age>=SINGER_TIMES[c.note]){
+    bossCue('singerNote'+c.note,singer);
+    c.note++;
+  }
+  if(c.age<3)return true;
+  if(!c.ignited){c.ignited=true;bossCue('singerBlast',singer);}
+  const width=52*(1+.15*(c.n-1)),damage=25*(1+.35*(c.n-1)),reach=singerReach();
+  while(c.pulse<10&&c.age>=3+c.pulse*.15){
+    c.pulse++;
+    for(const e of state.enemies.concat(bossTargets())){
+      if(laserHits(e.x,e.y,e.size/2,singer.x,singer.y,c.angle,width,reach))expansionHit(e,damage);
     }
   }
-  return c.age<c.fireUntil;
+  if(c.age<4.88){
+    if(c.age>=4.5&&!c.bow){c.bow=true;bossCue('singerBow',singer);}
+    return true;
+  }
+  return false;
 }
 function spawnSkillShot(q,a,speed,r,damage,style){
   state.bullets.push({...point(q),vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r,damage,style,life:3,bounces:0,dupli:0});
 }
 function omegaBurst(b){
   if(b.style!=='omega')return;
-  geometryFX('omega',b,b.r*4);areaCard(b,b.r*6,b.damage*.7);bossCue('omegaFire',b);
+  geometryFX('omega',b,b.r*6);state.shake=Math.max(state.shake,20);areaCard(b,b.r*6,b.damage*.7);bossCue('omegaFire',b);
 }
 function updateActCards(p,dt){
   if(p.actCasts)p.actCasts=p.actCasts.filter(c=>updateActCast(c,p,dt));

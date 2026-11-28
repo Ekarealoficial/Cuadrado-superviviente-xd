@@ -157,7 +157,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     }
   }
   updateTouchUI=()=>{
-    const playing=playMode!=='menu';ui.hidden=!playing;
+    const playing=playMode!=='menu'&&playMode!=='battle';ui.hidden=!playing;
     if(oldMode!==playMode){clear();signature='';selected=null;oldMode=playMode;}
     if(!playing)return;
     if((state.extra && state.over)||(state.rush && (state.over || state.rush.bot))){

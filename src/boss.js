@@ -46,7 +46,7 @@ function pickEncounter(){
   return group;
 }
 let roomTargets=[];
-function bossPrey(b){return roomTargets.length?roomTargets[(b.id-1)%roomTargets.length]:state.player;}
+function bossPrey(b){if(state.battle)return battleTarget(b)||state.player;return roomTargets.length?roomTargets[(b.id-1)%roomTargets.length]:state.player;}
 function spawnEncounter(group){
   if(!group?.length)return;
   const p=state.player,occupied=livingBosses().flatMap(b=>b.pieces?b.pieces.flatMap(q=>q.parts):[b]);
@@ -89,7 +89,7 @@ function spawnBoss(position,kind='boss',profile=encounterProfile([kind])) {
     ax = Math.min(ax,old.x); ay = Math.min(ay,old.y);
     aw = right-ax; ah = bottom-ay;
   }
-  if(!state.arena?.chase)state.arena = {
+  if(!state.battle&&!state.arena?.chase)state.arena = {
     x: ax, y: ay, w: aw, h: ah,
     walls: [
       { x: ax - 60, y: ay - 60, w: aw + 120, h: 60, isArena: true },
@@ -145,6 +145,7 @@ function killBoss(b = state.boss, completed = false) {
     if(b.state!=='final')startSingularFinal(b);
     return;
   }
+  if(state.battle){removeBattleBoss(b);return;}
   if(b.kind==='frontier')endChase(b);
   if(b.kind==='sovereign')state.enemies=state.enemies.filter(e=>e.master!==b.id);
   b._dying = true;
@@ -192,7 +193,7 @@ function killBoss(b = state.boss, completed = false) {
     return;
   }
   state.completedEncounters=(state.completedEncounters||0)+1;
-  if(state.completedEncounters<=3)(state.unlockTimes||=[])[state.completedEncounters-1]=state.time;
+  if(state.completedEncounters<=6)(state.unlockTimes||=[])[state.completedEncounters-1]=state.time;
   state.bossActive = false;
   state.arena = null;
   state.bossBombs = [];
@@ -211,7 +212,8 @@ function explodeBossBomb(bomb) {
   state.shake = Math.max(state.shake, 14);
   Sfx.play('explode', 60);
   const p = state.player;
-  if (p.invuln <= 0) {
+  if(state.battle)battleArea(bomb,radius,1);
+  else if (p.invuln <= 0) {
     const dx = p.x - bomb.x, dy = p.y - bomb.y;
     if (dx*dx + dy*dy < (radius+p.size/2)**2) damagePlayer(1);
   }
@@ -270,11 +272,11 @@ function updateBoss(dt, b = state.boss) {
   if (!b) return;
   const p = state.player;
 
-  if(PATTERN_BOSSES[b.kind]){updatePatternBoss(b,dt);if(b===state.boss)updateArenaHazards(dt);return;}
+  if(PATTERN_BOSSES[b.kind]){updatePatternBoss(b,dt);if(b===state.boss&&!state.battle)updateArenaHazards(dt);return;}
   if(b.pieces)tickLayers(b,dt);
   if (b.pieces || b.kind==='singular') {
     if(b.pieces)updateWorm(b,dt);else updateSingular(b,dt);
-    if(b===state.boss)updateArenaHazards(dt);
+    if(b===state.boss&&!state.battle)updateArenaHazards(dt);
     return;
   }
   b.hitFlash=Math.max(0,b.hitFlash-dt);
@@ -357,7 +359,7 @@ function updateBoss(dt, b = state.boss) {
     }
   }
 
-  if (b === state.boss) updateArenaHazards(dt);
+  if (b === state.boss && !state.battle) updateArenaHazards(dt);
 }
 function updateArenaHazards(dt){
   const p=state.player;
@@ -371,7 +373,7 @@ function updateArenaHazards(dt){
     bomb.timer -= dt;
     const dx = p.x - bomb.x, dy = p.y - bomb.y;
     const triggerR = p.size/2 + bomb.r;
-    if (dx*dx + dy*dy < triggerR*triggerR) bomb.timer = 0;
+    if (state.battle ? battleOverlaps(bomb,bomb.r) : dx*dx + dy*dy < triggerR*triggerR) bomb.timer = 0;
     if (bomb.timer <= 0) explodeBossBomb(bomb);
   }
 
@@ -397,7 +399,8 @@ function updateArenaHazards(dt){
     } else {
       ls.active -= dt;
       if (ls.active <= 0) { state.bossLasers.splice(i, 1); continue; }
-      if (p.invuln <= 0) {
+      if(state.battle)battleRay(ls);
+      else if (p.invuln <= 0) {
         const dx = p.x - ls.x, dy = p.y - ls.y;
         const proj = dx * Math.cos(ls.angle) + dy * Math.sin(ls.angle);
         const perp = -dx * Math.sin(ls.angle) + dy * Math.cos(ls.angle);

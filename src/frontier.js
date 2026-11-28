@@ -8,6 +8,7 @@ function layoutCorridor(a){
 function enterChase(b){
   if(b.chasing)return;
   b.chasing=true;const a=state.arena;
+  if(state.battle){b.breach=state.time;bossCue('frontierPhase',b);return;}
   if(!a.chase){a.baseW=a.w;a.chase=b.id;a.w+=a.w*.5;layoutCorridor(a);}
   b.x=a.x+58;b.y=a.y+a.h/2;b.breach=state.time;
   state.shake=Math.max(state.shake,14);bossCue('frontierPhase',b);
@@ -30,7 +31,10 @@ function chaseZoom(p){
 }
 function updateChase(b,dt){
   if(!b.chasing)return;
-  const a=state.arena;if(!a?.chase)return;
+  const a=state.arena;if(state.battle){
+    b.x=clamp(b.x+115*dt,a.x+b.size/2,a.x+a.w-b.size/2);return;
+  }
+  if(!a?.chase)return;
   const party=roomTargets.length?roomTargets:[state.player];
   if(a.chase===b.id){
     const slow=Math.min(...party.map(p=>p.speed||320)),lead=Math.min(...party.map(p=>p.x))-b.x;

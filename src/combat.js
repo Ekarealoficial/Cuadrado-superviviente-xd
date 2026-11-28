@@ -24,23 +24,27 @@ function shoot(n, commandId = 0, preview = null, cycles = 1, batch = 0) {
   const random = commandId ? makeRng(commandId) : gameRandom;
   const volley = commandId || (p.volley + 1);
   if (!preview){p.volley=volley;geometryVolley(p,cycles,n);}
+  fireVolleyFrom(p,p,p.angle,n,cycles,{list,random,volley,batch,preview,commandId});
+  if (!preview) state.shake = Math.min(state.shake + .6, 4);
+  Sfx.play('shoot',30);
+}
+
+function fireVolleyFrom(p,origin,heading,n,cycles,{list=state.bullets,random=gameRandom,volley,batch,preview=false,commandId=0,style}={}){
   function line(angle, speed, lane) {
     const a = angle + (random() - .5) * .03;
-    const x = p.x + Math.cos(a) * (p.size/2 + 6);
-    const y = p.y + Math.sin(a) * (p.size/2 + 6);
+    const x = origin.x + Math.cos(a) * (p.size/2 + 6);
+    const y = origin.y + Math.sin(a) * (p.size/2 + 6);
     spawnBullet(x,y,a,speed,{
       homing:random() < p.homingChance, dupli:random() < p.dupliChance ? p.dupliCount : 0,
       bounces:p.bounces, damage:Math.min(Number.MAX_VALUE,cycles*(1+Math.floor(p.sizeLevel*.75))), radius:4+p.sizeLevel*1.2,
-      viewDelay:commandId && !preview ? state.viewDelay : 0, volley,lane,batch
+      style, viewDelay:commandId && !preview ? state.viewDelay : 0, volley,lane,batch
     },list);
-    if (!preview) spawnParticles(x,y,2,lane<0?'#c77dff':'#9ef7ff',.5);
+    if (!preview&&!style) spawnParticles(x,y,2,lane<0?'#c77dff':'#9ef7ff',.5);
   }
   for (let i=p.shots-n;i<p.shots && list.length<playerBulletLimit(p);i++)
-    line(p.angle+(i-(p.shots-1)/2)*.12,900,i);
+    line(heading+(i-(p.shots-1)/2)*.12,900,i);
   for (let i=0;i<p.backShots && list.length<playerBulletLimit(p);i++)
-    line(p.angle+Math.PI+(i-(p.backShots-1)/2)*.12,810,-1-i);
-  if (!preview) state.shake = Math.min(state.shake + .6, 4);
-  Sfx.play('shoot',30);
+    line(heading+Math.PI+(i-(p.backShots-1)/2)*.12,810,-1-i);
 }
 
 // Move the base into the exponent near overflow so a representable result
@@ -90,6 +94,7 @@ function recordKill(victim = state.player) {
   if (healed) addFloat(p.x, p.y - 30, '+' + healed / 2 + ' ❤', '#ff608a');
 }
 function damagePlayer(amount, piercesPlasma=false) {
+  if(state.battle){battleHit(state.battle.actor,state.player,amount||1);return;}
   if(playMode==='sandbox' && lab.god){
     if(state.time>=(state.labContactAt||0)){state.labContactAt=state.time+.18;addFloat(state.player.x,state.player.y-40,'Contacto · '+(amount||1),'#ffd697');}
     return;

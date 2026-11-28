@@ -50,6 +50,10 @@ const Sfx = {
     const now = performance.now();
     if (throttle && this.last[name] && now - this.last[name] < throttle) return;
     this.last[name] = now;
+    if(/^singerNote[0-7]$/.test(name)){
+      const note=SINGER_NOTES[Number(name.at(-1))];
+      this.tone(note,.24,'triangle',.18,note*1.04);this.tone(note/2,.28,'sine',.11);return;
+    }
     const score=BOSS_SCORES[name];
     if(score){
       for(const note of score.notes)this.tone(...note);
@@ -60,7 +64,8 @@ const Sfx = {
       case 'timeCrack': this.noise(.055,.24,6400);this.tone(1350,.075,'triangle',.15,380);this.tone(95,.09,'sine',.2,42);break;
       case 'gravityPull': this.tone(105,1.25,'sine',.22,420);this.tone(160,.8,'triangle',.09,75);break;
       case 'gravityBurst': this.tone(150,.36,'sine',.32,32);this.noise(.18,.2,1200);break;
-      case 'singerNote': {const n=[392,494,587,659,784,587,494][Math.floor(performance.now()/420)%7];this.tone(n,.24,'triangle',.18,n*1.04);this.tone(n/2,.28,'sine',.11);break;}
+      case 'singerBow': this.tone(660,.16,'triangle',.15,990);break;
+      case 'nullArcSlash': this.noise(.24,.21,7400,740);this.tone(230,.25,'triangle',.22,60);break;
       case 'singerBlast': this.tone(196,.72,'sawtooth',.34,49);this.tone(392,.45,'triangle',.25,98);this.noise(.5,.17,2100,480);break;
       case 'piercerWindup': this.tone(900,.32,'sawtooth',.2,115);this.tone(180,.36,'sine',.16,48);break;
       case 'prismSplit': this.tone(740,.22,'triangle',.15,1320);this.tone(1110,.24,'sine',.12,550);break;
