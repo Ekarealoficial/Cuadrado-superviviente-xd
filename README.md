@@ -64,3 +64,13 @@ Proyecto de Ekarealoficial. El dibujo utiliza Canvas 2D y formas geométricas. E
 ## Licencia
 
 La elección de licencia del proyecto queda pendiente del titular del repositorio. Al decidirla, añade el texto correspondiente en `LICENSE` y registra por separado las licencias y atribuciones de cualquier recurso de terceros.
+
+## Banda sonora
+
+En **Extras → OST** puedes escuchar los temas completos o elegir las fases de un jefe y las variantes de amenaza. El reproductor permite navegar entre temas, pausar, buscar un punto del audio, repetir y controlar el volumen de la música.
+
+Las composiciones, partituras y muestras sintetizadas se construyen en `tools/music/`. El renderizador valida tonalidad, acordes, eventos y compases en una línea de tiempo de muestras. Chromium mezcla cada partitura con Web Audio offline y escribe un WAV estéreo a 44.100 Hz en un directorio temporal. FFmpeg codifica el resultado como MP3 de 112 kbit/s. El WAV intermedio se elimina al terminar. El juego carga los MP3 de `assets/music/` y lee posiciones de compás desde `src/music-manifest.js`.
+
+Para reconstruir toda la banda sonora, instala las dependencias con `npm ci`, FFmpeg con el codificador `libmp3lame` y Chromium con `npx playwright install chromium`. Luego ejecuta `npm run build:music`. También puedes usar un Chromium instalado con `CHROMIUM_PATH=/usr/bin/chromium npm run build:music`. Para generar solamente algunos temas, usa `npm run build:music -- heart dawn`. El proceso usa CPU y espacio temporal y puede tomar unos minutos. Chromium y FFmpeg son dependencias de la generación.
+
+Las composiciones y muestras de esta banda sonora son originales y provienen del código de este repositorio. Los archivos comprimidos son los resultados exportados de ese código. Las transiciones normales usan el siguiente compás y un fundido cruzado. Las secuencias de muerte y la persecución de La Frontera Voraz entran directamente mediante un fundido, una vez disponible la pista. Las variantes de amenaza comparten posiciones de compás, así que conservan la posición al cambiar de arreglo.

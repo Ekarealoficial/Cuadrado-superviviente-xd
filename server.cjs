@@ -65,6 +65,16 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/health')return json(200,{ok:true,version:require('./package.json').version,rooms:rooms.size});
     if(!url.pathname.startsWith('/api/')){
       const file=url.pathname==='/'?'index.html':url.pathname.slice(1);
+      if(/^(?:assets\/music\/(?:bosses|menus|modes|results)\/[a-zA-Z]+\/[a-z]+\.mp3)$/.test(file)){
+        requireValue(req.method==='GET'||req.method==='HEAD','Método inválido',405);
+        const musicPath=path.join(__dirname,file);
+        const stat=await fs.promises.stat(musicPath);
+        requireValue(stat.isFile(),'No encontrado',404);
+        res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':stat.size,
+          'Cache-Control':url.searchParams.has('v')?'public, max-age=31536000, immutable':'public, max-age=300'});
+        if(req.method==='HEAD')return res.end();
+        return fs.createReadStream(musicPath).on('error',()=>res.destroy()).pipe(res);
+      }
       requireValue(req.method==='GET' && /^(index\.html|menu\.css|favicon\.svg|portada\.png|src\/[\w-]+\.js)$/.test(file),'No encontrado',404);
       const content=await fs.promises.readFile(path.join(__dirname,file));
       res.setHeader('Content-Type',file.endsWith('.svg')?'image/svg+xml':file.endsWith('.png')?'image/png':file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html');

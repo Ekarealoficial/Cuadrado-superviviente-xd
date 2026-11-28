@@ -23,7 +23,7 @@ function musicNoise(seed=85){
   return ()=>{value=(Math.imul(1664525,value)+1013904223)>>>0;return value/2147483648-1;};
 }
 function buildMusicSample(context, name){
-  const rate=Math.min(context.sampleRate,24000), frequency=name==='guitar'||name==='solo'?110:220;
+  const rate=context.sampleRate, frequency=name==='guitar'||name==='solo'?110:220;
   const duration=MUSIC_RACK[name][2], drum=MUSIC_DRUMS.has(name);
   const buffer=context.createBuffer(2,Math.ceil(duration*rate),rate);
   const omega=Math.PI*2, noise=musicNoise();
@@ -34,9 +34,12 @@ function buildMusicSample(context, name){
   });
   for(let lane=0;lane<2;lane++){
     const pcm=buffer.getChannelData(lane), detune=lane?1.0024:.9976;
-    const delay=new Float32Array(Math.round(rate/(frequency*detune)));
+    const period=rate/(frequency*detune)-.47;
+    const delay=new Float32Array(Math.floor(period));
+    const fraction=period-delay.length;
+    const allpass=(1-fraction)/(1+fraction);
     for(let i=0;i<delay.length;i++)delay[i]=noise()*.7;
-    let previous=0, filtered=0, cabinet=0, phase=0;
+    let previous=0, filtered=0, cabinet=0, phase=0, reflected=0, lastString=0;
     for(let i=0;i<pcm.length;i++){
       const t=i/rate, x=omega*frequency*t, n=noise();
       let value=0;
@@ -53,11 +56,14 @@ function buildMusicSample(context, name){
         if(name==='noise')value=(airy*.24+Math.sin(omega*(70*t+180*t*t))*filtered)*Math.sin(Math.PI*t/duration)**2;
       }else if(name==='guitar'||name==='solo'){
         const j=i%delay.length, string=delay[j];
-        delay[j]=(.56*string+.44*delay[(j+1)%delay.length])*.997;
-        const drive=Math.tanh(4.9*(string+Math.sin(x*detune)*.17*Math.exp(-t*2)));
-        filtered+=(drive-filtered)*.23;
-        cabinet+=(filtered-cabinet)*.032;
-        value=.71*(filtered-cabinet)+.16*string;
+        const damped=.53*string+.47*(i?delay[(j+delay.length-1)%delay.length]:string);
+        reflected=allpass*(damped-reflected)+lastString;
+        lastString=damped;
+        delay[j]=reflected*(name==='solo'?.997:.992);
+        const drive=Math.tanh(5*(string+Math.sin(x*detune)*.15*Math.exp(-t*3)));
+        filtered+=(drive-filtered)*.16;
+        cabinet+=(filtered-cabinet)*.024;
+        value=.75*(filtered-cabinet)+.10*string;
       }else if(name==='fm'){
         value=.55*Math.sin(x+3.8*Math.exp(-t*2.2)*Math.sin(x*1.997)+.55*Math.sin(x*3.01));
       }else if(name==='reese'){
@@ -133,7 +139,7 @@ class MusicRack {
   }
 
   trigger(event,when,tag) {
-    if(this.voices.size>=72)return;
+    if(this.voices.size>=240)throw Error('Demasiadas voces simultáneas en el render musical');
     const {name,note,duration,velocity,pan=0,art='',color=1}=event;
     const c=this.context, {buffer,root}=this.sample(name), profile=MUSIC_RACK[name];
     const [attack,release,,room,cutoff]=profile;
@@ -143,6 +149,7 @@ class MusicRack {
     if(stereo.pan)stereo.pan.value=pan;
     sample.buffer=buffer;
     const rate=2**((note-root)/12);
+
     sample.playbackRate.setValueAtTime(art==='slide'?rate*.89:rate,when);
     if(art==='slide')sample.playbackRate.exponentialRampToValueAtTime(rate,when+.08);
     if(name==='solo'||name==='choir'){
@@ -153,11 +160,11 @@ class MusicRack {
     if(end<=when+.015)return;
     filter.frequency.setValueAtTime(Math.min(17000,cutoff*(.45+.55*color)),when);
     filter.frequency.exponentialRampToValueAtTime(Math.max(100,cutoff*(art==='mute'?.24:.63)),end);
-    const peak=Math.min(.54,velocity);
+    const peak=velocity;
     const hold=when+Math.max(.012,Math.min(duration,(end-when)*.76));
     envelope.gain.setValueAtTime(.0001,when);
     envelope.gain.exponentialRampToValueAtTime(Math.max(.0002,peak),Math.min(hold,when+attack));
-    envelope.gain.setValueAtTime(Math.max(.0002,peak*.68),hold);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(.0002,peak*.68),hold+.001);
     envelope.gain.exponentialRampToValueAtTime(.0001,end);
     sample.connect(filter);filter.connect(envelope);envelope.connect(stereo);
     const bass=['sub','fm','reese'].includes(name);

@@ -1,54 +1,62 @@
 'use strict';
 
-function initializeOST() {
+function initializeOST(){
   const el=id=>document.getElementById(id);
-  const canvas=el('ostVisualizer'), ctx=canvas.getContext('2d');
-  const songs=el('ostSong'), sections=el('ostSection'), categories=el('ostCategory');
-  const status=el('ostStatus'), repeat=el('ostRepeat'), volume=el('ostVolume');
-  const groups={
-    bosses:Object.entries(BOSS_MUSIC).map(([id, song])=>['boss:'+id,song]),
-    modes:Object.entries(MUSIC_TRACKS).filter(([id])=>!['menu','extras','victory','defeat','results'].includes(id)),
-    menus:['menu','extras'].map(id=>[id,MUSIC_TRACKS[id]]),
-    results:['victory','defeat','results'].map(id=>[id,MUSIC_TRACKS[id]])
-  };
-  let selected='menu', section='full', virtualPause=false, animation=0;
-  const current=()=>GameMusic.sequencer;
+  const canvas=el('ostVisualizer'),ctx=canvas.getContext('2d');
+  const songs=el('ostSong'),sections=el('ostSection'),categories=el('ostCategory');
+  const status=el('ostStatus'),repeat=el('ostRepeat'),volume=el('ostVolume'),progress=el('ostProgress');
+  const groups={bosses:[],modes:[],menus:[],results:[]};
+  const sectionNames={full:'Tema completo',theme:'Fase inicial',variation:'Segunda fase',climax:'Fase avanzada',
+    final:'Fase final',death:'Secuencia de muerte',chase:'Persecución',positive:'Positivo sobrevive',
+    negative:'Negativo sobrevive',intense:'Amenaza alta',extreme:'Amenaza extrema'};
+  for(const id of Object.keys(MUSIC_MANIFEST)){
+    const category=id.startsWith('boss:')?'bosses':['menu','extras'].includes(id)?'menus':
+      ['victory','defeat','results'].includes(id)?'results':'modes';
+    groups[category].push(id);
+  }
+  let animation=0,serial=0,paused=false;
+  const selection=()=>MUSIC_MANIFEST[songs.value];
   function showTracks(){
-    songs.replaceChildren(...groups[categories.value].map(([id,track])=>new Option(track.title,id)));
-    selected=songs.value;showSections();
+    songs.replaceChildren(...groups[categories.value].map(id=>new Option(MUSIC_MANIFEST[id].title,id)));
+    showSections();
   }
   function showSections(){
-    selected=songs.value;
-    const options=[new Option('Tema completo','full'),...MUSIC_SECTIONS.map(id=>new Option(MUSIC_SECTION_NAMES[id],id))];
-    if(selected.startsWith('boss:'))options.push(new Option(MUSIC_SECTION_NAMES.death,'death'));
-    if(selected==='boss:frontier')options.push(new Option(MUSIC_SECTION_NAMES.chase,'chase'));
-    if(selected==='boss:twins')for(const id of ['positive','negative'])options.push(new Option(MUSIC_SECTION_NAMES[id],id));
-    sections.replaceChildren(...options);
-    section=sections.value;
-    status.textContent=TRACK(selected).genre;
+    const song=selection();
+    sections.replaceChildren(...Object.keys(song?.tracks||{}).map(id=>new Option(id==='theme'&&!songs.value.startsWith('boss:')?'Amenaza normal':sectionNames[id],id)));
+    status.textContent=song?.genre||'Sin temas disponibles';
   }
-  function play(){
-    if(!GameMusic.enabled){
-      status.textContent='Activa la música en Audio y efectos para escuchar el tema.';
-      return;
-    }
+  async function play(){
+    if(!GameMusic.enabled){status.textContent='Activa la música en Audio y efectos.';return;}
+    const song=selection(),track=song?.tracks[sections.value];
+    if(!track)return;
     ensureAudio();
+    const player=GameMusic.player;
+    if(!player){status.textContent='El navegador no pudo iniciar el audio.';return;}
+    if(!GameMusic.preview)player.stop();
     GameMusic.preview=true;
-    if(!current()) {status.textContent='El navegador no pudo iniciar Web Audio.';return;}
-    virtualPause=false;el('ostPause').textContent='Pausar';
-    current().start(TRACK(selected),section==='full'?'intro':section,{
-      repeat:repeat.checked,previewSection:section!=='full',
-      energy:['chase','death','climax','positive','negative'].includes(section)?4:2,
-      variant:section==='positive'||section==='negative'?section:''
-    });
-    status.textContent='Reproduciendo · '+TRACK(selected).title;
+    paused=false;
+    el('ostPause').textContent='Pausar';
+    const request=++serial;
+    status.textContent='Cargando · '+song.title;
+    try{
+      if(await player.play(track,{loop:repeat.checked})&&request===serial)status.textContent='Reproduciendo · '+song.title;
+    }catch(error){
+      if(request===serial&&error.name!=='AbortError')status.textContent='No se pudo cargar el tema.';
+    }
   }
   function pause(){
-    if(!GameMusic.preview||!current()?.track)return;
-    virtualPause=!virtualPause;
-    current().setPaused(virtualPause);
-    status.textContent=virtualPause?'En pausa':'Reproduciendo · '+TRACK(selected).title;
-    el('ostPause').textContent=virtualPause?'Reanudar':'Pausar';
+    const player=GameMusic.player;
+    if(!GameMusic.preview||!player?.duration())return;
+    paused=!paused;
+    if(paused)player.pause();else player.resume();
+    status.textContent=paused?'En pausa':'Reproduciendo · '+selection().title;
+    el('ostPause').textContent=paused?'Reanudar':'Pausar';
+  }
+  function adjacent(direction){
+    const options=groups[categories.value];
+    if(!options.length)return;
+    songs.selectedIndex=(songs.selectedIndex+direction+options.length)%options.length;
+    onTrackChange();
   }
   function onTrackChange(){
     showSections();
@@ -56,26 +64,37 @@ function initializeOST() {
   }
   songs.onchange=onTrackChange;
   categories.onchange=()=>{showTracks();if(GameMusic.preview)play();};
-  sections.onchange=()=>{section=sections.value;if(GameMusic.preview)play();};
-  repeat.onchange=()=>{if(GameMusic.preview&&current())current().repeat=repeat.checked;};
+  sections.onchange=()=>{if(GameMusic.preview)play();};
+  repeat.onchange=()=>{if(GameMusic.preview)GameMusic.player.repeat(repeat.checked);};
+  progress.onchange=()=>{if(GameMusic.preview)GameMusic.player.seek(Number(progress.value));};
   volume.oninput=()=>{
     visualPrefs.music=Number(volume.value)/100;
     GameMusic.setVolume(visualPrefs.music);
     writeLocal('preferences',visualPrefs);
   };
-  el('ostPlay').onclick=()=>virtualPause&&GameMusic.preview?pause():play();
+  el('ostPlay').onclick=()=>paused?pause():play();
   el('ostPause').onclick=pause;
   el('ostRestart').onclick=play;
+  el('ostPrev').onclick=()=>adjacent(-1);
+  el('ostNext').onclick=()=>adjacent(1);
+  const timeText=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
   function draw(){
     const width=canvas.width,height=canvas.height;
+    const player=GameMusic.preview?GameMusic.player:null;
+    if(player&&!paused)player.analyser.getByteFrequencyData(player.bins);
     ctx.clearRect(0,0,width,height);
-    if(GameMusic.rack&&GameMusic.preview&&!virtualPause)GameMusic.rack.analyser.getByteFrequencyData(GameMusic.rack.bins);
     for(let i=0;i<42;i++){
-      const raw=GameMusic.preview&&!virtualPause?GameMusic.rack?.bins[i+1]||0:0;
+      const raw=!paused?player?.bins[i+1]||0:0;
       const h=Math.max(2,raw/255*(height-9)),x=width*i/42;
       ctx.fillStyle=i%5===0?'#e8aeff':i%2===0?'#5aebf5':'#9b91fc';
       ctx.fillRect(x,height-h,width/42-2,h);
     }
+    const duration=player?.duration()||0,offset=player?.offset()||0;
+    progress.disabled=!duration;
+    progress.max=duration||1;
+    if(document.activeElement!==progress)progress.value=Math.min(offset,duration);
+    const time=timeText(offset)+' / '+timeText(duration);
+    if(el('ostTime').textContent!==time)el('ostTime').textContent=time;
     animation=requestAnimationFrame(draw);
   }
   return {
@@ -86,7 +105,8 @@ function initializeOST() {
       el('ostPlay').focus();
     },
     close(){
-      cancelAnimationFrame(animation);animation=0;
+      serial++;
+      cancelAnimationFrame(animation);animation=0;paused=false;
       if(GameMusic.preview)GameMusic.stopPreview();
       el('ostPause').textContent='Pausar';
     }

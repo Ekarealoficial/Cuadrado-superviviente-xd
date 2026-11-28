@@ -8,7 +8,7 @@ try{for(const [w,h,touch] of [[1280,800,false],[390,844,true],[844,390,true]]){
  const click=id=>p.locator('#'+id).click();
  await click('actRead');await click('launchClose');assert.equal(await p.locator('#newAct').isVisible(),false);
  await p.locator('[data-launch="Audio y efectos"]').click();
- await p.waitForFunction(()=>GameMusic.rack?.voices.size>0);
+ await p.waitForFunction(()=>Boolean(GameMusic.player?.active));
  await p.getByLabel('Activar música').uncheck();assert.equal(await p.evaluate(()=>GameMusic.enabled),false);
  await p.getByLabel('Activar música').check();assert.equal(await p.evaluate(()=>GameMusic.enabled),true);
  await click('launchClose');
@@ -19,11 +19,20 @@ try{for(const [w,h,touch] of [[1280,800,false],[390,844,true],[844,390,true]]){
  assert.equal(await p.locator('#ostSong option').count(),16);
  await p.selectOption('#ostSong','boss:frontier');await p.selectOption('#ostSection','chase');
  await click('ostPlay');
- await p.waitForFunction(()=>GameMusic.sequencer.section==='chase'&&GameMusic.sequencer.tempo>=180&&
-   GameMusic.rack.bins.some(value=>value>25));
- await click('ostPause');assert.equal(await p.evaluate(()=>GameMusic.sequencer.paused),true);
- await click('ostPause');assert.equal(await p.evaluate(()=>GameMusic.sequencer.paused),false);
- await click('ostRestart');await click('ostBack');
+ await p.waitForFunction(()=>GameMusic.player.active?.track.file==='bosses/frontier/chase.mp3'&&
+   GameMusic.player.bins.some(value=>value>25));
+ await click('ostPause');assert.equal(await p.evaluate(()=>Boolean(GameMusic.player.saved&&!GameMusic.player.active)),true);
+ await click('ostPause');assert.equal(await p.evaluate(()=>Boolean(GameMusic.player.saved&&!GameMusic.player.active)),false);
+ await p.locator('#ostProgress').evaluate(slider=>{
+   slider.focus();slider.value='4';slider.dispatchEvent(new Event('change',{bubbles:true}));
+ });
+ assert.ok(await p.evaluate(()=>GameMusic.player.offset()>=3.9));
+ const effectsLevel=await p.evaluate(()=>Sfx.master.gain.value);
+ await p.locator('#ostVolume').fill('18');
+ assert.equal(await p.evaluate(()=>GameMusic.volume),.18);
+ assert.equal(await p.evaluate(()=>Sfx.master.gain.value),effectsLevel);
+ await click('ostNext');await p.waitForFunction(()=>GameMusic.player.active?.track.file!=='bosses/frontier/chase.mp3');
+ await click('ostPrev');await click('ostRestart');await click('ostBack');
  await p.waitForFunction(()=>!GameMusic.preview&&GameMusic.scene?.id==='extras');
  for(const id of ['daily','duel','pursuit','siege','trial','chaos','sandbox']){
    await click(id);await p.locator('#extraSetup > button:not([type])').click();
