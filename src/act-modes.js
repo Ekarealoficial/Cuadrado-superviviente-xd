@@ -19,7 +19,7 @@ function advanceDaily(elapsed){
 function startPursuit(m){
   state.arena={x:-350,y:-290,w:1500,h:580,chase:-1};layoutCorridor(state.arena);
   const b=m.wall={id:-1,x:state.arena.x+58,y:0,kind:'frontier',state:'gates',size:100,hp:1,maxHp:1,color:'#74e5dc',chasing:true,parts:[],balls:[],clock:0,age:0};
-  makeScore(b);m.distance=0;m.nextGate=1;m.beat=0;m.upgradeAt=900;
+  makeScore(b);m.distance=0;m.nextGate=1;m.beat=0;m.upgradeInterval=rules.upgradeInterval||20000;m.nextUpgradeAt=m.upgradeInterval;m.rewardCountdown=0;
   const dash=SPECIAL_CARDS.find(c=>c.id==='dash');for(let i=0;i<4;i++)applyCard(dash);
   state.slots[0]='dash';updateChase(b,0);
 }
@@ -36,7 +36,7 @@ function advancePursuit(m,dt){
   }
   tickScore(b,dt);b.events=b.events.filter(e=>e.end>=b.age);
   if(p.x-p.size/2<=b.x||scoreShapes(b).some(s=>s.live&&patternTouches(s,p)))damagePlayer(1);
-  if(m.distance>=m.upgradeAt){m.upgradeAt+=900;state.bonusPicks++;if(!state.cardChoices)openCardSelection();}
+  if(m.distance>=m.nextUpgradeAt&&!state.cardChoices){m.nextUpgradeAt+=m.upgradeInterval;state.bonusPicks++;openCardSelection();}
 }
 function drawPursuit(m){
   const b=m.wall,a=state.arena;ctx.fillStyle='#103b46';ctx.fillRect(a.x,a.y,58,a.h);

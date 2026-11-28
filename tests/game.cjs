@@ -927,7 +927,7 @@ test('La colisión continua incluye el movimiento relativo y excluye saltos de t
   assert.equal(run("const body={x:0,y:0};rememberPosition(body,0);body.x=200;rememberPosition(body,.1);state.time=.2;combatPosition(body,.2).x"),200);
 });
 test('El historial de actos y las preferencias toleran el bloqueo del almacenamiento',()=>{
-  const run=game();assert.ok(run('ACTS.length>=1 && ACTS.at(-1).version==="1.0.0"'));
+  const run=game();assert.ok(run('ACTS.length>=1 && ACTS.at(-1).version==="1.0" && !ACTS.at(-1).title && ACTS.at(-1).label==="Lanzamiento inicial"'));
   assert.equal(run("writeLocal('a',123);readLocal('a',5)"),5);
 });
 
@@ -960,4 +960,12 @@ test('Todos los recursos de código del menú solicitan la misma versión public
  const files=Array.from(html.matchAll(/(?:src|href)="((?:src\/[^"]+\.js|menu\.css)[^"]*)"/g),match=>match[1]);
  assert.ok(files.length>1);
  for(const file of files)assert.ok(file.endsWith('?v='+version),file);
+});
+
+test('Persecución entrega una elección por hito, pausa mientras se elige y reanuda con cuenta atrás',()=>{
+ const run=game();run("playMode='pursuit';rules.upgradeInterval=20000;beginExtra('pursuit');state.extra.distance=19999;advancePursuit(state.extra,0);assertUpgrade=state.bonusPicks;state.player.x=20000;advancePursuit(state.extra,0);assertFirst=state.bonusPicks;advancePursuit(state.extra,0);");
+ assert.equal(run('assertUpgrade'),0);assert.equal(run('assertFirst'),1);assert.equal(run('state.bonusPicks'),1);
+ run("pickCard(state.cardChoices[0]);const x=state.extra.rewardCountdown;const time=state.time;updateExtra(.1)");assert.equal(run('x'),3);assert.equal(run('state.time'),run('time'));
+ run("state.extra.rewardCountdown=.1;updateExtra(.2)");assert.equal(run('state.extra.rewardCountdown'),0);
+ const options=game();options("rules.upgradeInterval=35000;beginExtra('pursuit')");assert.equal(options('state.extra.upgradeInterval'),35000);
 });

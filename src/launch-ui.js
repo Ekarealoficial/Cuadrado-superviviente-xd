@@ -6,11 +6,7 @@ function actNumeral(number){
   }
   return result;
 }
-const ACTS=[{number:1,title:'Lanzamiento',version:'1.0.0',date:'2026-11-28',
-  heading:'El último cuadrado libre',
-  description:'La guerra contra la Nación Círculo dejó un solo cuadrado libre. Sobrevive a sus ejércitos y aprende el ritmo de sus dieciséis jefes.',
-  changes:['Siete cartas normales y cuatro especiales amplían el arsenal.','Desafío diario, Duelo de jefes y Persecución infinita llegan a Extras.',
-    'Salas con anfitrión y confirmación de impactos en multijugador.','Tres niveles de Bot Play, controles de audio y efectos, y pausa local.']}];
+const ACTS=[{version:'1.0',label:'Lanzamiento inicial',description:'Primera versión pública de Cuadrado Superviviente XD.'}];
 const GUIDE=[
  ['↔','Movimiento','WASD o flechas. En móvil, mueve el joystick izquierdo.'],
  ['◎','Apuntar y disparar','Mantén el botón principal o mueve el joystick derecho. Con Rayo Láser, suelta para disparar.'],
@@ -43,11 +39,10 @@ function setupLaunchUI(){
   const el=id=>document.getElementById(id),dialog=el('launchDialog'),body=el('launchBody');
   let index=ACTS.length-1;
   function board(mark=false){
-    const act=ACTS[index];if(mark)writeLocal('lastAct',Math.max(Number(readLocal('lastAct',0))||0,act.number));
-    el('newAct').hidden=(readLocal('lastAct',0)||0)>=ACTS.at(-1).number;
-    el('actName').textContent='ACTO '+actNumeral(act.number)+' — '+act.title.toUpperCase();
-    el('actVersion').textContent='VERSIÓN '+act.version+(act.date?' · '+act.date:'');
-    el('actHeading').textContent=act.heading;el('actIntro').textContent=act.description;
+    const act=ACTS[index];if(mark)writeLocal('lastAct',act.version);
+    el('newAct').hidden=readLocal('lastAct','')===ACTS.at(-1).version;
+    el('actName').textContent='VERSIÓN '+act.version+(act.title?' — '+act.title.toUpperCase():'');
+    el('actVersion').textContent='';el('actHeading').textContent=act.label.toUpperCase();el('actIntro').textContent=act.description;
     el('actPrev').hidden=index===0;el('actNext').hidden=index===ACTS.length-1;
   }
   const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
@@ -70,7 +65,8 @@ function setupLaunchUI(){
         body.append(node('p',name+' · '+(k==='time'?clockText(stats[k]||0):stats[k]||0)));
       }
     }else if(page==='Créditos'){body.append(node('p','Un proyecto de Ekarealoficial, construido con JavaScript, Canvas 2D, Web Audio, Node.js y WebSocket.'),node('p','Gracias a quienes ponen a prueba las peleas. La coreografía geométrica toma inspiración de Just Shapes & Beats, Geometry Dash, Terraria, Hollow Knight, Touhou y The Binding of Isaac.'));}
-    else {const act=ACTS[index];body.append(node('h3',act.heading),node('p',act.description));const list=node('ul','');for(const change of act.changes)list.append(node('li',change));body.append(list);}
+    else {const act=ACTS[index];body.append(node('h3','VERSIÓN '+act.version+(act.title?' — '+act.title:'')),node('p',act.label+'. '+act.description));
+      for(const [category,items] of Object.entries(act.changes||{})){if(!Array.isArray(items)||!items.length)continue;body.append(node('h4',category.toUpperCase()));const list=node('ul','');for(const change of items)list.append(node('li',change));body.append(list);}}
     if(playMode!=='menu'&&page!=='Menú de partida')button('Volver al menú de partida',()=>open('Menú de partida'));
   }
   board();el('actRead').onclick=()=>{board(true);open(el('actName').textContent);};

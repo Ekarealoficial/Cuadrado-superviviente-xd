@@ -36,6 +36,7 @@ function applyCard(card) {
 function pickCard(card) {
   if(!state.cardChoices?.includes(card))return;
   applyCard(card);
+  if(state.extra?.id==='pursuit')state.extra.rewardCountdown=3;
   if(state.bonusPicks>0)state.bonusPicks--;
   else state.pendingLevelUps=Math.max(0,state.pendingLevelUps-1);
   state.cardChoices = null;

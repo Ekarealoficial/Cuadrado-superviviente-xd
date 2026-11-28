@@ -19,13 +19,13 @@ function createLaunchOptions(el){
     bossFrequency:['Frecuencia de jefes',[1,1.5,2]],manualStart:['Esperar al anfitrión',false],lateJoin:['Permitir incorporación tardía',true],
     starters:['Cartas iniciales · partida personalizada','deck'],boss:['Jefe inicial','boss'],wave:['Oleada inicial · personalizada desde la 2',[1,5,10,20,50]],
     duration:['Duración en minutos',[10,5,15]],difficulty:['Ritmo de dificultad',[1,.5,1.5,2,3]],
-    chaosPeriod:['Segundos entre cambios',[30,20,45,60]],chaosDuration:['Duración del modificador en segundos',[12,8,16,20]],
+    chaosPeriod:['Segundos entre cambios',[30,20,45,60]],chaosDuration:['Duración del modificador en segundos',[12,8,16,20]],upgradeInterval:['Recompensas de Persecución (px)',[20000,10000,35000]],
     doubleChaos:['Dos modificadores después de tres minutos',false],chaosPool:['Modificadores disponibles','chaos'],
     enemyPool:['Familias de enemigos','enemies'],botSkill:['Nivel de Bot Play',['Normal','Avanzado','Experto']],botVision:['Ver decisiones del bot',false]
   };
   const keysByMode={solo:'seed intensity bossFrequency starters',online:'seed bossFrequency progression manualStart lateJoin',
     sandbox:'seed intensity boss starters',rush:'seed intensity progression botSkill botVision',siege:'seed difficulty wave enemyPool',trial:'seed duration',
-    chaos:'seed chaosPeriod chaosDuration chaosPool doubleChaos',duel:'boss difficulty seed',daily:'',pursuit:'seed'};
+    chaos:'seed chaosPeriod chaosDuration chaosPool doubleChaos',duel:'boss difficulty seed',daily:'',pursuit:'seed upgradeInterval'};
   function build(k){
     const [label,type]=schema[k],node=document.createElement('label'),select=type==='seed'||typeof type==='boolean'?'input':'select';
     const input=document.createElement(select);node.append(label,input);panel.append(node);

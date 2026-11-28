@@ -5,6 +5,7 @@ const CHAOS_RULES={rain:'Lluvia de proyectiles',haste:'Velocidad alterada',gravi
 function beginExtra(id){
   if(!Object.hasOwn(EXTRA_NAMES,id))return;
   if(id==='daily')rules={...rules,...dailyChallenge()};
+  if(id==='pursuit')rules.upgradeInterval=[10000,20000,35000].includes(Number(rules.upgradeInterval))?Number(rules.upgradeInterval):20000;
   restart();
   state.extra={id,wave:0,cleared:0,next:1,timer:0,remaining:0,phase:'rest',bosses:0,
     milestones:0,modifiers:0,bag:[],zones:[],rays:[],nextChange:30,modifier:null};
@@ -109,6 +110,7 @@ function updateChaos(m,dt){
 }
 function updateExtra(dt){
   const m=state.extra;
+  if(m.id==='pursuit'&&m.rewardCountdown>0){m.rewardCountdown=Math.max(0,m.rewardCountdown-dt);return;}
   if(m.id==='siege')updateSiege(m,dt);
   if(m.id==='trial'||m.id==='daily')updateTrial(m);
   if(m.id==='daily'&&!state.over)updateChaos(m,dt);
@@ -131,7 +133,7 @@ function drawExtraField(m){
 function extraHUD(m){
   if(m.id==='daily')return clockText(600-state.time)+' · DESAFÍO DIARIO '+m.day+' · '+state.score+' pts';
   if(m.id==='duel')return BOSS_NAMES[rules.boss]+' · '+clockText(state.time)+' · '+(state.damageTaken||0)/2+' ♥ recibidos';
-  if(m.id==='pursuit')return 'PERSECUCIÓN · '+m.distance+' px · Próxima carta '+m.upgradeAt+' px';
+  if(m.id==='pursuit')return 'PERSECUCIÓN · '+Math.floor(m.distance)+' px · Próxima carta en '+Math.max(0,Math.ceil(m.nextUpgradeAt-m.distance))+' px'+(m.rewardCountdown>0?' · REANUDANDO '+Math.ceil(m.rewardCountdown):'');
   if(m.id==='siege')return 'ASEDIO · OLEADA '+m.wave+'\n'+(m.phase==='rest'?'Próxima en '+Math.ceil(m.next)+' s':(m.remaining+state.enemies.length+livingBosses().length)+' restantes')+' · Especial '+(5*(1+Math.floor(m.wave/5)));
   if(m.id==='trial')return clockText((m.duration||600)-state.time)+' · CONTRARRELOJ\n'+state.score+' puntos';
   return 'CAOS GEOMÉTRICO\n'+([m.modifier,m.secondary].filter(Boolean).map(k=>CHAOS_RULES[k]).join(' + ')||'Próximo cambio')+' · '+Math.ceil((m.modifier?m.until:m.nextChange)-state.time)+' s';
