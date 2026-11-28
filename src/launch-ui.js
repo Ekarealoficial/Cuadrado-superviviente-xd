@@ -20,6 +20,7 @@ const GUIDE=[
 
 const prefs=readLocal('preferences',{});
 for(const k of Object.keys(visualPrefs))if(Number.isFinite(prefs[k]))visualPrefs[k]=clamp(prefs[k],0,1);
+GameMusic.setVolume(Number.isFinite(prefs.music)?prefs.music:.3);
 let launchDialog=false;
 let activity=null;
 function checkpointActivity(force=false){
@@ -59,9 +60,9 @@ function setupLaunchUI(){
       body.append(node('p',ACTS.at(-1).description));const list=node('ul','');
       for(const text of ['Singleplayer y salas multijugador.','Sandbox y modos Boss Rush, Asedio Infinito, Contrarreloj y Caos Geométrico.','Desafío diario, Duelo de jefes y Persecución infinita.','Dieciséis jefes, cartas acumulables, cinco ranuras especiales y Bot Play.'])list.append(node('li',text));body.append(list);
     }else if(page==='Audio y efectos'){
-      for(const [k,label] of Object.entries({volume:'Volumen general',effects:'Efectos sonoros',shake:'Sacudidas de cámara',flash:'Destellos de pantalla',particles:'Partículas decorativas'})){
+      for(const [k,label] of Object.entries({volume:'Volumen general',effects:'Efectos sonoros',music:'Música',shake:'Sacudidas de cámara',flash:'Destellos de pantalla',particles:'Partículas decorativas'})){
         const box=node('label',label),slider=node('input','');slider.type='range';slider.min=0;slider.max=100;slider.value=visualPrefs[k]*100;box.append(slider);body.append(box);
-        slider.oninput=()=>{visualPrefs[k]=Number(slider.value)/100;writeLocal('preferences',visualPrefs);if(Sfx.master)Sfx.master.gain.value=.5*visualPrefs.volume*visualPrefs.effects;};
+        slider.oninput=()=>{visualPrefs[k]=Number(slider.value)/100;writeLocal('preferences',visualPrefs);if(k==='music')GameMusic.setVolume(visualPrefs.music);if(Sfx.master)Sfx.master.gain.value=.5*visualPrefs.volume*visualPrefs.effects;};
       }
     }else if(page==='Estadísticas'){
       const stats=readLocal('stats',{});for(const [k,name] of Object.entries({sessions:'Partidas',time:'Tiempo jugado',level:'Mayor nivel',bosses:'Jefes derrotados',round:'Ronda de Boss Rush',wave:'Oleada superada',distance:'Distancia récord'})){

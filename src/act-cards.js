@@ -12,7 +12,8 @@ const ACT_SPECIALS=[
  ['nullArc','Cortina de anulación','Lanza un arco que golpea y desgasta proyectiles. Cada copia añade un arco y amplía su frente.',42,'#83fffa','◗'],
  ['omega','Cañón omega','Carga un cuadrado explosivo durante un segundo. +12 % de tamaño y +18 % de daño por copia adicional.',48,'#ff9374','▣'],
  ['resNet','Red de resonancia','Tres nodos enlazados persiguen enemigos durante 5 s. +1 nodo y +8 % de daño por copia adicional.',50,'#cb99ff','△'],
- ['starTide','Marea estelar','Los bordes cargan durante 1 s y disparan cuatro oleadas al puntero. Cada copia añade una oleada y daño.',60,'#9ad8ff','✧']
+ ['starTide','Marea estelar','Los bordes cargan durante 1 s y disparan cuatro oleadas al puntero. Cada copia añade una oleada y daño.',60,'#9ad8ff','✧'],
+ ['singer','BARACUTACARACA TUCARACA','Un cantante geométrico prepara tres segundos una canción y dispara ondas sónicas durante 1,5 s. Cada copia aumenta daño y grosor.',65,'#d5a04a','♫']
 ];
 function releaseWeaponControl(p,dt,fire){
   if(!p.capacitor)return;
@@ -38,6 +39,7 @@ function beginReturn(b,p,surface=null){
 }
 function actCast(id,p,n,aim){
   const cast={id,n,aim:point(aim),age:0,next:0,sent:0,angle:angleTo(p,aim),nodes:[],arcs:[]};
+  if(id==='singer'){cast.performer={x:p.x-Math.cos(cast.angle)*50,y:p.y-Math.sin(cast.angle)*50};cast.hits=new WeakMap();cast.next=3;cast.fireUntil=0;cast.tick=0;}
   if(id==='starTide'){
     const a=state.arena||{x:p.x-W/2,y:p.y-H/2,w:W,h:H};
     for(let j=0;j<12;j++){const side=j%4,t=(Math.floor(j/4)+.5)/3;
@@ -59,6 +61,7 @@ function advanceArc(c,arc,dt){
 }
 function updateActCast(c,p,dt){
   c.age+=dt;
+  if(c.id==='singer')return updateSingerCast(c,p,dt);
   if(c.id==='nullArc'){
     if(c.sent<c.n&&c.age>=c.next){c.sent++;c.next+=.14;const arc={...point(p),radius:0,spread:Math.min(1.5,.55+.04*c.n)};c.arcs.push(arc);arcHits.set(arc,new WeakSet());}
     for(const a of c.arcs)advanceArc(c,a,dt);c.arcs=c.arcs.filter(a=>a.radius<720*(1+.035*c.n));
@@ -66,7 +69,7 @@ function updateActCast(c,p,dt){
   }
   if(c.id==='omega'){
     if(c.age<1)return true;
-    const radius=16*(1+.12*(c.n-1));spawnSkillShot(p,angleTo(p,c.aim),1100,radius,26*(1+.18*(c.n-1)),'omega');
+    const radius=36*(1+.12*(c.n-1));spawnSkillShot(p,angleTo(p,c.aim),1100,radius,100*(1+.25*(c.n-1)),'omega');
     bossCue('omegaFire',p);return false;
   }
   if(c.id==='starTide'){
@@ -84,17 +87,41 @@ function updateActCast(c,p,dt){
     const q=c.nodes[i]||=point(p);q.x+=(dest.x-q.x)*Math.min(1,dt*7);q.y+=(dest.y-q.y)*Math.min(1,dt*7);
   }
   if(c.age>=c.next){
-    for(const e of targets)if(c.nodes.some((a,i)=>{const b=c.nodes[(i+1)%n];return bulletEntry({prevX:a.x,prevY:a.y,x:b.x,y:b.y},e,e.size/2+5)!==Infinity;}))expansionHit(e,2*(1+.08*(c.n-1)));
+    for(const e of targets)if(c.nodes.some((a,i)=>{const b=c.nodes[(i+1)%n];return bulletEntry({prevX:a.x,prevY:a.y,x:b.x,y:b.y},e,e.size/2+5)!==Infinity;}))expansionHit(e,10*(1+.15*(c.n-1)));
     c.next+=.28;
   }
   return c.age<5;
+}
+function updateSingerCast(c,p,dt){
+  const singer=c.performer;
+  if(c.age<3){
+    singer.x=p.x-Math.cos(c.angle)*50;singer.y=p.y-Math.sin(c.angle)*50;
+    c.tick-=dt;if(c.tick<=0){Sfx.play('singerNote',0);c.tick=.42;}
+    return true;
+  }
+  if(!c.fireUntil){c.fireUntil=c.age+1.5;bossCue('singerBlast',singer);}
+  const width=52*(1+.15*(c.n-1)),damage=250*(1+.35*(c.n-1))/10;
+  const dx=Math.cos(c.angle),dy=Math.sin(c.angle);
+  const targets=state.enemies.concat(bossTargets());
+  c.tick-=dt;
+  if(c.tick<=0){
+    c.tick=.15;
+    for(const e of targets){
+      const along=(e.x-singer.x)*dx+(e.y-singer.y)*dy;
+      const cross=Math.abs((e.x-singer.x)*dy-(e.y-singer.y)*dx);
+      if(along>=0&&along<=Math.max(W,H)*1.4&&cross<=width/2+e.size/2&&c.hits.get(e)!==Math.floor((c.age-3)/.15)){
+        c.hits.set(e,Math.floor((c.age-3)/.15));expansionHit(e,damage);e.hitFlash=.1;
+      }
+    }
+  }
+  return c.age<c.fireUntil;
 }
 function spawnSkillShot(q,a,speed,r,damage,style){
   state.bullets.push({...point(q),vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,r,damage,style,life:3,bounces:0,dupli:0});
 }
 function omegaBurst(b){
   if(b.style!=='omega')return;
-  geometryFX('omega',b,b.r*4);areaCard(b,b.r*4,b.damage*.7);bossCue('omegaFire',b);
+  geometryFX('omega',b,b.r*4);areaCard(b,b.r*6,b.damage*.7);bossCue('omegaFire',b);
 }
 function updateActCards(p,dt){
   if(p.actCasts)p.actCasts=p.actCasts.filter(c=>updateActCast(c,p,dt));

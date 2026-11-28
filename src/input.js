@@ -3,7 +3,7 @@
 const keys = Object.create(null);
 const mouse = { x: W / 2, y: H / 2, down: false };
 function ensureAudio() {
-  Sfx.init();
+  Sfx.init();GameMusic.unlock();
   if (Sfx.ctx && Sfx.ctx.state === 'suspended') Sfx.ctx.resume();
 }
 // Client lens only. Combat ranges, snapshots and the world camera use cam.zoom.

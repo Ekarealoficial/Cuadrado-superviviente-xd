@@ -6,6 +6,7 @@ function loop(now) {
   let dt = (now - last) / 1000;
   last = now;
   if(playMode==='sandbox')updateSandboxDebug(dt,now);
+  GameMusic.update(now);
   if (dt > 0.05) dt = 0.05;
   if(playMode!=='menu')updateLens(dt);
   if(mobileDevice)updateTouchUI();

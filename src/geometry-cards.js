@@ -10,7 +10,7 @@ const GEOMETRY_NORMALS=[...ACT_NORMALS,
  ['reaction','Reacción defensiva','Al recibir daño, empuja e hiere alrededor. +15 % de radio y daño por copia adicional.','#b8eaff','◈']
 ];
 const GEOMETRY_SPECIALS=[...ACT_SPECIALS,
- ['crush','Colapso geométrico','Atrae durante 1,5 s y comprime un cuadrado en el puntero. +15 % de tamaño y +20 % de daño por copia.',38,'#ff77cc','⊠'],
+ ['crush','Colapso geométrico','Atrae durante 1,5 s y comprime un cuadrado en el puntero. Cada copia aumenta radio y daño.',38,'#ff77cc','⊠'],
  ['army','Ejército de réplicas','Dos réplicas imitan tus disparos durante 6 s. +1 réplica y +0,5 s por copia.',50,'#c190ff','▦'],
  ['anchor','Ancla temporal','Suspende proyectiles en un círculo durante 4 s y los devuelve al expirar. +12 % de radio y +0,5 s por copia.',55,'#79c7ff','◷'],
  ['needles','Corona de agujas','Ocho orbes disparan hacia fuera durante 6 s. +2 orbes y +8 % de daño por copia.',42,'#ffdf7a','✴']
@@ -96,7 +96,7 @@ function geometryVolley(p,cycles=1,lines=p.shots){
 }
 function castGeometry(id,p,n,aim){
   if(ACT_SPECIALS.some(c=>c[0]===id))actCast(id,p,n,aim);
-  if(id==='crush')p.crush={...aim,age:0,r:110*(1+.15*(n-1)),damage:12*(1+.2*(n-1))};
+  if(id==='crush')p.crush={...aim,age:0,r:110*(1+.15*(n-1)),damage:45*(1+.2*(n-1))};
   if(id==='army')p.army={time:6+.5*(n-1),n:n+1,queue:[]};
   if(id==='anchor')p.anchor={time:4+.5*(n-1),r:120*(1+.12*(n-1)),held:p.anchor?.held||[]};
   if(id==='needles')p.needles={time:6,n:6+2*n,tick:0,damage:1+.08*(n-1),angle:0};
@@ -113,7 +113,7 @@ function updateGeometryCards(p,dt){
     const c=p.crush;c.age+=dt;
     if(c.age>=1.5){areaCard(c,c.r,c.damage,0,true);geometryFX('crush',c,c.r);bossCue('crushBeat',c);p.crush=null;}
     else for(const e of state.enemies.concat(bossTargets())){
-      if(Math.max(Math.abs(c.x-e.x),Math.abs(c.y-e.y))<c.r)moveWithWalls(e,(c.x-e.x)*dt*.85,(c.y-e.y)*dt*.85,currentWalls);
+      if(Math.max(Math.abs(c.x-e.x),Math.abs(c.y-e.y))<c.r)moveWithWalls(e,(c.x-e.x)*dt*(c.age>=1?2.4:1.35)/(1+Math.max(0,(e.size-50)/100)),(c.y-e.y)*dt*(c.age>=1?2.4:1.35)/(1+Math.max(0,(e.size-50)/100)),currentWalls);
     }
   }
   if(p.army){

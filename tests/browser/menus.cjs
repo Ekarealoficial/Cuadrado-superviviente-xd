@@ -4,6 +4,7 @@ try{for(const [w,h,touch] of [[1280,800,false],[390,844,true],[844,390,true]]){
  const p=await b.newPage({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch});p.setDefaultTimeout(5000);
  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
  await p.goto(process.argv[2]||'http://localhost:3000/');
+ await p.locator('#actBoard').waitFor();assert.equal(await p.locator('#actName').textContent(),'VERSIÓN 1.0');assert.equal(await p.locator('#actHeading').textContent(),'LANZAMIENTO INICIAL');assert.match(await p.locator('#actIntro').textContent(),/Singleplayer.*Multijugador.*Extras/);
  const click=id=>p.locator('#'+id).click();
  await click('actRead');await click('launchClose');assert.equal(await p.locator('#newAct').isVisible(),false);
  await click('solo');await p.locator('#setup > button:not([type])').click();

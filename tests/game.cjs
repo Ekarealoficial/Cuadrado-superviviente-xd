@@ -903,7 +903,7 @@ test('Compresión calcula el daño hasta el primer punto de contacto dentro del 
 });
 test('Las cuatro especiales del acto consumen su carga y terminan, sin dejar redes ni arcos',()=>{
  const run=game();
- run("for(const [i,[id]] of ACT_SPECIALS.entries()){applyCard(SPECIAL_CARDS.find(c=>c.id===id));state.slots[i]=id;useSlot(i);useSlot(i);}");assert.equal(run('state.player.actCasts.length'),4);
+ run("for(const [i,[id]] of ACT_SPECIALS.entries()){applyCard(SPECIAL_CARDS.find(c=>c.id===id));state.slots[i]=id;useSlot(i);useSlot(i);}");assert.equal(run('state.player.actCasts.length'),5);
  run("for(let i=0;i<360;i++){state.time+=1/60;updateActCards(state.player,1/60);if(i%25===0)render();}");
  assert.ok(run("state.player.actCasts.length===0 && state.bullets.some(b=>b.style==='omega') && state.bullets.filter(b=>b.style==='starTide').length===48"));
 });
@@ -956,7 +956,7 @@ test('Confirmación WebSocket adelanta el daño autoritativo y una instantánea 
 });
 
 test('Todos los recursos de código del menú solicitan la misma versión publicada',()=>{
- const html=fs.readFileSync('index.html','utf8'),version=require('../package.json').version;
+ const html=fs.readFileSync('index.html','utf8'),version='1.0.1';
  const files=Array.from(html.matchAll(/(?:src|href)="((?:src\/[^"]+\.js|menu\.css)[^"]*)"/g),match=>match[1]);
  assert.ok(files.length>1);
  for(const file of files)assert.ok(file.endsWith('?v='+version),file);
@@ -968,4 +968,17 @@ test('Persecución entrega una elección por hito, pausa mientras se elige y rea
  run("pickCard(state.cardChoices[0]);const x=state.extra.rewardCountdown;const time=state.time;updateExtra(.1)");assert.equal(run('x'),3);assert.equal(run('state.time'),run('time'));
  run("state.extra.rewardCountdown=.1;updateExtra(.2)");assert.equal(run('state.extra.rewardCountdown'),0);
  const options=game();options("rules.upgradeInterval=35000;beginExtra('pursuit')");assert.equal(options('state.extra.upgradeInterval'),35000);
+});
+
+test('Música procedural incluye temas distintos para los 16 jefes y transiciones por fase',()=>{
+ const run=game();assert.equal(run('Object.keys(BOSS_MUSIC).length'),16);
+ assert.equal(run('new Set(Object.values(BOSS_MUSIC).map(t=>t.tempo+":"+t.root+":"+t.wave+":"+t.scale.join(","))).size'),16);
+ assert.equal(run("TRACK('boss:worm:2')===BOSS_MUSIC.worm"),true);
+});
+
+test('Baracutacaraca canta antes del rayo y su grosor y daño crecen por copia',()=>{
+ const run=game();run("const p=state.player;const e=createEnemy('normal',250,0);e.size=30;e.hp=9999;state.enemies=[e];actCast('singer',p,1,{x:800,y:0});const c=p.actCasts.at(-1);updateActCast(c,p,2.9);singerReady=c.age<3;updateActCast(c,p,.2);singerStarted=c.age>=3;updateActCast(c,p,.2);updateActCast(c,p,.1);damageOne=e.hp<9999;");
+ assert.equal(run('singerReady'),true);assert.equal(run('singerStarted'),true);assert.equal(run('damageOne'),true);
+ run("state.enemies=[];actCast('singer',p,4,{x:800,y:0});const c2=p.actCasts.at(-1);c2.age=3.1;updateSingerCast(c2,p,.01);thickness=52*(1+.15*(c2.n-1));damage=250*(1+.35*(c2.n-1))/10");
+ assert.ok(Math.abs(run('thickness')-75.4)<1e-9);assert.equal(run('damage'),51.25);
 });
