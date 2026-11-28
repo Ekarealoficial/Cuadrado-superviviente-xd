@@ -62,6 +62,10 @@ const Sfx = {
       case 'gravityBurst': this.tone(150,.36,'sine',.32,32);this.noise(.18,.2,1200);break;
       case 'singerNote': {const n=[392,494,587,659,784,587,494][Math.floor(performance.now()/420)%7];this.tone(n,.24,'triangle',.18,n*1.04);this.tone(n/2,.28,'sine',.11);break;}
       case 'singerBlast': this.tone(196,.72,'sawtooth',.34,49);this.tone(392,.45,'triangle',.25,98);this.noise(.5,.17,2100,480);break;
+      case 'piercerWindup': this.tone(900,.32,'sawtooth',.2,115);this.tone(180,.36,'sine',.16,48);break;
+      case 'prismSplit': this.tone(740,.22,'triangle',.15,1320);this.tone(1110,.24,'sine',.12,550);break;
+      case 'crownVolley': this.tone(520,.3,'sine',.13,1040);this.tone(260,.4,'triangle',.1,390);break;
+      case 'gravitySurge': this.tone(95,.82,'sine',.24,440);this.noise(.45,.1,380,95);break;
       case 'speedHit': this.tone(650,.075,'triangle',.14,180);break;
       case 'shoot':   this.tone(900, 0.06, 'square', 0.10, 260); break;
       case 'hit':     this.tone(320, 0.05, 'square', 0.12, 140); break;

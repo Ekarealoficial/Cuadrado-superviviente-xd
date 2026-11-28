@@ -1,7 +1,52 @@
 'use strict';
 const ICE_FALL=.65, ICE_BURST=.26;
 const iceVictims=new WeakMap();
+function updateLateEnemy(e,p,dt,travel,d){
+  if(!['piercer','prismWanderer','spectralCrown','gravityCore'].includes(e.type))return false;
+  e.hitFlash=Math.max(0,e.hitFlash-dt);e.wob+=dt*2.8;e.shootCd-=dt;
+  const aim=Math.atan2(p.y-e.y,p.x-e.x);
+  const move=(a,s)=>moveWithWalls(e,Math.cos(a)*s*travel,Math.sin(a)*s*travel,currentWalls);
+  const fire=(a,s=270,r=5)=>state.enemyBullets.push({x:e.x,y:e.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r,tint:e.color,life:4,damage:1,streak:true});
+  if(e.type==='piercer'){
+    if(e.phase==='aim'){
+      e.phaseTimer-=dt;
+      if(e.phaseTimer<=0){e.phase='dash';e.phaseTimer=.34;spawnParticles(e.x,e.y,12,'#82ffff');}
+    }else if(e.phase==='dash'){
+      move(e.heading,880);e.phaseTimer-=dt;
+      if(e.phaseTimer<=0){for(let i=0;i<6;i++)fire(i*TAU/6,255,5);e.phase='recover';e.phaseTimer=.48;}
+    }else if(e.phase==='recover'){
+      e.phaseTimer-=dt;if(e.phaseTimer<=0){e.phase='hunt';e.shootCd=1.25;}
+    }else{
+      e.heading=aim+Math.sin(e.wob*2)*.22;move(e.heading,e.speed);
+      if(d<650&&e.shootCd<=0){e.heading=aim;e.phase='aim';e.phaseTimer=.42;spawnParticles(e.x,e.y,7,'#54fafa');Sfx.play('piercerWindup',75);}
+    }
+  }else if(e.type==='prismWanderer'){
+    if(e.phase==='split'){
+      e.phaseTimer-=dt;
+      if(e.phaseTimer<=0){for(let i=-1;i<=1;i++)fire(e.heading+i*.42,285,6);e.phase='orbit';e.shootCd=2.1;}
+    }else{
+      const tangent=aim+Math.PI/2+Math.sin(e.wob)*.18;
+      move(tangent+(d>410?-.2:d<285?Math.PI-.2:0),e.speed);
+      if(e.shootCd<=0&&d<720){e.heading=aim;e.phase='split';e.phaseTimer=.56;spawnParticles(e.x,e.y,8,'#f49cff');Sfx.play('prismSplit',75);}
+    }
+  }else if(e.type==='spectralCrown'){
+    if(d>330)move(aim,e.speed*.72);
+    if(e.phase==='volley'){
+      e.phaseTimer-=dt;
+      if(e.phaseTimer<=0){const count=14,gap=Math.floor((e.volley||0)%count);for(let i=0;i<count;i++)if(i!==gap&&i!==(gap+1)%count)fire(e.heading+i*TAU/count+state.time*.13,225,5);e.volley=(e.volley||0)+1;e.phase='drift';e.shootCd=2.45;}
+    }else if(e.shootCd<=0&&d<850){e.heading=aim;e.phase='volley';e.phaseTimer=.62;Sfx.play('crownVolley',75);}
+  }else{
+    if(d>410)move(aim,e.speed);
+    if(d<245){const pull=34*clamp((245-d)/245,0,1)*dt;moveWithWalls(p,(e.x-p.x)/(d||1)*pull,(e.y-p.y)/(d||1)*pull,currentWalls);}
+    if(e.phase==='surge'){
+      e.phaseTimer-=dt;if(e.phaseTimer<=0){const count=14,gap=Math.floor(gameRandom()*count),offset=gameRandom()*TAU;for(let i=0;i<count;i++)if(i!==gap&&i!==(gap+1)%count)fire(offset+i*TAU/count,250,6);e.phase='drift';e.shootCd=2.6;spawnParticles(e.x,e.y,16,'#ffbb77');}
+    }else if(e.shootCd<=0&&d<780){e.phase='surge';e.phaseTimer=.88;Sfx.play('gravitySurge',75);}
+  }
+  if(d>Math.max(W,H)+1000)state.enemies.splice(state.enemies.indexOf(e),1);
+  return true;
+}
 function updateExpansionEnemy(e,p,dt,travel,d){
+  if(updateLateEnemy(e,p,dt,travel,d))return true;
   if(['pulseRing','erratic','twinCannon','rebound'].includes(e.type)){
     updateAdvancedEnemy(e,p,dt,travel,d);
     if(d>Math.max(W,H)+900)state.enemies.splice(state.enemies.indexOf(e),1);

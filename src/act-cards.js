@@ -9,9 +9,9 @@ const ACT_NORMALS=[
  ['survival','Impulso de supervivencia','Tras recibir daño, +5 % de velocidad por copia durante 2 s más 0,15 s por copia.','#81f5a2','≫']
 ];
 const ACT_SPECIALS=[
- ['nullArc','Cortina de anulación','Lanza un arco que golpea y desgasta proyectiles. Cada copia añade un arco y amplía su frente.',42,'#83fffa','◗'],
- ['omega','Cañón omega','Carga un cuadrado explosivo durante un segundo. +12 % de tamaño y +18 % de daño por copia adicional.',48,'#ff9374','▣'],
- ['resNet','Red de resonancia','Tres nodos enlazados persiguen enemigos durante 5 s. +1 nodo y +8 % de daño por copia adicional.',50,'#cb99ff','△'],
+ ['nullArc','Corte de Anulación','Prepara una espada geométrica y proyecta un corte que daña y desgasta proyectiles. Cada copia añade un corte.',42,'#83fffa','╱'],
+ ['omega','Cañón omega','Carga un cuadrado explosivo de 100 de daño y radio 36. Cada copia adicional aumenta 12 % su tamaño y 25 % su daño.',48,'#ff9374','▣'],
+ ['resNet','Red de resonancia','Tres nodos enlazados dañan a los enemigos durante 5 s. Cada copia añade un nodo y aumenta 15 % el daño.',50,'#cb99ff','△'],
  ['starTide','Marea estelar','Los bordes cargan durante 1 s y disparan cuatro oleadas al puntero. Cada copia añade una oleada y daño.',60,'#9ad8ff','✧'],
  ['singer','BARACUTACARACA TUCARACA','Un cantante geométrico prepara tres segundos una canción y dispara ondas sónicas durante 1,5 s. Cada copia aumenta daño y grosor.',65,'#d5a04a','♫']
 ];
@@ -63,7 +63,16 @@ function updateActCast(c,p,dt){
   c.age+=dt;
   if(c.id==='singer')return updateSingerCast(c,p,dt);
   if(c.id==='nullArc'){
-    if(c.sent<c.n&&c.age>=c.next){c.sent++;c.next+=.14;const arc={...point(p),radius:0,spread:Math.min(1.5,.55+.04*c.n)};c.arcs.push(arc);arcHits.set(arc,new WeakSet());}
+    if(!c.directHits)c.directHits=new WeakSet();
+    if(!c.slash&&c.age>=.2){
+      c.slash=true;Sfx.play('laser',90);
+      const strength=65*(1+.1*(c.n-1));
+      for(const e of state.enemies.concat(bossTargets())){
+        const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy),a=Math.atan2(dy,dx),delta=Math.atan2(Math.sin(a-c.angle),Math.cos(a-c.angle));
+        if(!c.directHits.has(e)&&d<130+e.size/2&&Math.abs(delta)<.9){c.directHits.add(e);expansionHit(e,strength);}
+      }
+    }
+    if(c.sent<c.n&&c.age>=.2+c.sent*.14){c.sent++;const arc={...point(p),radius:0,spread:Math.min(1.5,.55+.04*c.n)};c.arcs.push(arc);arcHits.set(arc,new WeakSet());}
     for(const a of c.arcs)advanceArc(c,a,dt);c.arcs=c.arcs.filter(a=>a.radius<720*(1+.035*c.n));
     return c.sent<c.n||!!c.arcs.length;
   }

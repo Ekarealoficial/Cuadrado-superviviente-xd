@@ -1,5 +1,5 @@
 'use strict';
-const ENEMY_NAMES={pulseRing:'Anillo pulsante',erratic:'Cuadrado errático',twinCannon:'Cañón gemelo',rebound:'Círculo rebotador',tackler:'Tacleador',splitter:'Divisor',cannon:'Cañón',frostMage:'Hechicero helado',normal:'Normal',fast:'Veloz',tank:'Tanque',shooter:'Tirador',invoker:'Invocador',teleporter:'Teletransportador',kamikaze:'Kamikaze',dardante:'Dardante',juggernaut:'Juggernaut',...BOSS_NAMES};
+const ENEMY_NAMES={pulseRing:'Anillo pulsante',erratic:'Cuadrado errático',twinCannon:'Cañón gemelo',rebound:'Círculo rebotador',tackler:'Tacleador',splitter:'Divisor',cannon:'Cañón',frostMage:'Hechicero helado',piercer:'Orbe perforador',prismWanderer:'Prisma errante',spectralCrown:'Corona espectral',gravityCore:'Núcleo gravitacional',normal:'Normal',fast:'Veloz',tank:'Tanque',shooter:'Tirador',invoker:'Invocador',teleporter:'Teletransportador',kamikaze:'Kamikaze',dardante:'Dardante',juggernaut:'Juggernaut',...BOSS_NAMES};
 let netSession=null, queuedActions=[], inventoryChoice=null;
 let actionSeq=0;
 function sendGameAction(action){if(state.waiting)return;queuedActions.push({...action,id:++actionSeq,offer:action.kind==='pick'?state.offerId:undefined});}

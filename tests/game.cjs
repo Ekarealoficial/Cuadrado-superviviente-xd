@@ -956,7 +956,7 @@ test('Confirmación WebSocket adelanta el daño autoritativo y una instantánea 
 });
 
 test('Todos los recursos de código del menú solicitan la misma versión publicada',()=>{
- const html=fs.readFileSync('index.html','utf8'),version='1.0.1';
+ const html=fs.readFileSync('index.html','utf8'),version='1.0.3';
  const files=Array.from(html.matchAll(/(?:src|href)="((?:src\/[^"]+\.js|menu\.css)[^"]*)"/g),match=>match[1]);
  assert.ok(files.length>1);
  for(const file of files)assert.ok(file.endsWith('?v='+version),file);
@@ -981,4 +981,21 @@ test('Baracutacaraca canta antes del rayo y su grosor y daño crecen por copia',
  assert.equal(run('singerReady'),true);assert.equal(run('singerStarted'),true);assert.equal(run('damageOne'),true);
  run("state.enemies=[];actCast('singer',p,4,{x:800,y:0});const c2=p.actCasts.at(-1);c2.age=3.1;updateSingerCast(c2,p,.01);thickness=52*(1+.15*(c2.n-1));damage=250*(1+.35*(c2.n-1))/10");
  assert.ok(Math.abs(run('thickness')-75.4)<1e-9);assert.equal(run('damage'),51.25);
+});
+
+test('Los cuatro enemigos avanzados tienen estadísticas, ataques y arte renderizable',()=>{
+ const run=game();
+ assert.equal(run("['piercer','prismWanderer','spectralCrown','gravityCore'].every(id=>ENEMY_TYPES[id]&&ENEMY_NAMES[id])"),true);
+ run("state.enemies=[];for(const id of ['piercer','prismWanderer','spectralCrown','gravityCore']){const e=createEnemy(id,260,0);e.phase=id==='piercer'?'aim':id==='prismWanderer'?'split':id==='spectralCrown'?'volley':'surge';e.phaseTimer=.01;e.heading=0;state.enemies.push(e);updateExpansionEnemy(e,state.player,.03,1,260);}render();");
+ assert.ok(run("state.enemyBullets.length>=12&&state.enemies.every(e=>Number.isFinite(e.x)&&Number.isFinite(e.y)&&e.hp>0)"));
+});
+test('Corte de Anulación prepara el espadazo y aplica su golpe directo una sola vez',()=>{
+ const run=game();run("const p=state.player,e=createEnemy('normal',40,0);e.hp=e.maxHp=999;state.enemies=[e];actCast('nullArc',p,1,{x:500,y:0});const c=p.actCasts.at(-1);c.age=.2;updateActCast(c,p,0);globalThis.afterSlash=e.hp;updateActCast(c,p,0);globalThis.afterRepeat=e.hp;render();");
+ assert.equal(run('globalThis.afterSlash'),934);assert.equal(run('globalThis.afterRepeat'),run('globalThis.afterSlash'));assert.equal(run("ACT_SPECIALS.find(c=>c[0]==='nullArc')[1]"),'Corte de Anulación');
+});
+test('Las nuevas rotaciones se desbloquean desde el quinto encuentro',()=>{
+ const run=game();assert.equal(run("Object.values(lateRotations).map(v=>v[0]).sort((a,b)=>a-b).join(',')"),'5,5,6,6');
+ assert.equal(run("Object.values(lateRotations).map(v=>v[1]).sort().join(',')"),'gravityCore,piercer,prismWanderer,spectralCrown');
+ run("rules.disabled=['piercer','prismWanderer','spectralCrown','gravityCore'];state.completedEncounters=20;state.firstBossDefeatAt=0;state.unlockTimes=[0,0,0,0,0,0];state.time=500;for(let i=0;i<100;i++)assertLate=!['piercer','prismWanderer','spectralCrown','gravityCore'].includes(chooseEnemyType(500));");
+ assert.equal(run('assertLate'),true);
 });

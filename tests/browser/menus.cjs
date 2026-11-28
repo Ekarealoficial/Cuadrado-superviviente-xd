@@ -4,7 +4,7 @@ try{for(const [w,h,touch] of [[1280,800,false],[390,844,true],[844,390,true]]){
  const p=await b.newPage({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch});p.setDefaultTimeout(5000);
  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
  await p.goto(process.argv[2]||'http://localhost:3000/');
- await p.locator('#actBoard').waitFor();assert.equal(await p.locator('#actName').textContent(),'VERSIÓN 1.0');assert.equal(await p.locator('#actHeading').textContent(),'LANZAMIENTO INICIAL');assert.match(await p.locator('#actIntro').textContent(),/Singleplayer.*Multijugador.*Extras/);
+ await p.locator('#actBoard').waitFor();assert.equal(await p.locator('#actName').textContent(),'VERSIÓN 1.0');assert.equal(await p.locator('#actHeading').textContent(),'LANZAMIENTO INICIAL');assert.match(await p.locator('#actIntro').textContent(),/Singleplayer.*Multijugador.*Extras/);assert.ok((await p.locator('#actIntro').textContent()).split(/\s+/).length>=100,'La introducción del tablón debe explicar el juego con suficiente detalle');assert.equal(await p.locator('#actIntro').evaluate(el=>el.scrollHeight===el.clientHeight),true,'El texto del tablón no debe quedar recortado dentro de su párrafo');
  const click=id=>p.locator('#'+id).click();
  await click('actRead');await click('launchClose');assert.equal(await p.locator('#newAct').isVisible(),false);
  await click('solo');await p.locator('#setup > button:not([type])').click();

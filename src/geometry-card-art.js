@@ -13,7 +13,19 @@ function drawGeometryCards(p){
     ctx.strokeRect(p.x-p.vx*i*.035-p.size/2,p.y-p.vy*i*.035-p.size/2,p.size,p.size);}ctx.restore();}
   if(p.capacitor&&p.fireTime)for(let i=0;i<4;i++){const q=polarPoint(p,p.size*.75,state.time*(p.fireTime>=2?7:2)+i*TAU/4);ctx.fillStyle='#ffff9a';ctx.fillRect(q.x-2,q.y-2,4,4);}
   for(const c of p.actCasts||[]){
-    if(c.id==='nullArc')for(const a of c.arcs){for(const [ink,w] of [['#55edea',9],['#fff',3]])strokeRing(a.x,a.y,a.radius,ink,w,c.angle-a.spread,c.angle+a.spread);}
+    if(c.id==='nullArc'){
+      if(c.age<.52){
+        const swing=c.age<.2?-.9*(1-c.age/.2):-.9+1.25*clamp((c.age-.2)/.26,0,1);
+        ctx.save();ctx.translate(p.x,p.y);ctx.rotate(c.angle);ctx.rotate(swing);ctx.translate(p.size*.3,0);
+        ctx.shadowColor='#75ffff';ctx.shadowBlur=22;ctx.fillStyle='#b9ffff';ctx.strokeStyle='#c19aff';ctx.lineWidth=4;
+        ctx.beginPath();ctx.moveTo(-8,-10);ctx.lineTo(91,-4);ctx.lineTo(122,0);ctx.lineTo(91,4);ctx.lineTo(-8,10);ctx.closePath();ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+        ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(112,0);ctx.stroke();
+        ctx.strokeStyle='#d9aaff';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-13,-19);ctx.lineTo(-13,19);ctx.stroke();
+        ctx.restore();
+      }
+      for(const a of c.arcs)for(const [ink,w] of [['#55edea',9],['#fff',3]])strokeRing(a.x,a.y,a.radius,ink,w,c.angle-a.spread,c.angle+a.spread);
+      if(c.age>.2&&c.age<.42){ctx.save();ctx.globalAlpha=.35;ctx.strokeStyle='#aaffff';ctx.lineWidth=18*(1-(c.age-.2)/.22);ctx.beginPath();ctx.arc(p.x,p.y,110,-c.angle-.65,-c.angle+.65);ctx.stroke();ctx.restore();}
+    }
     if(c.id==='omega'){const q=polarPoint(p,p.size/2+20,c.angle);ctx.save();ctx.translate(q.x,q.y);etchedSquare(6+c.age*14,c.age*4,'#ff9e87',4);etchedSquare(4+c.age*10,-c.age*3,'#fff',2);ctx.restore();}
     if(c.id==='resNet'&&c.nodes.length){ctx.beginPath();ctx.moveTo(c.nodes[0].x,c.nodes[0].y);for(const q of c.nodes)ctx.lineTo(q.x,q.y);ctx.closePath();ctx.strokeStyle='#ccaaff';ctx.lineWidth=3;ctx.stroke();}
     for(const q of c.nodes){strokeRing(q.x,q.y,7+2*Math.sin(c.age*8),'#c9aaff',2);disk(q.x,q.y,3,'#fff');}

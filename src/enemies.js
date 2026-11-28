@@ -1,6 +1,10 @@
 'use strict';
 /* =============== ENEMIGOS =============== */
 const ENEMY_TYPES = {
+  piercer:{size:34,hp:9,speed:182,color:'#20e5e8',xp:13},
+  prismWanderer:{size:38,hp:8,speed:104,color:'#e774ee',xp:14},
+  spectralCrown:{size:40,hp:12,speed:82,color:'#c5a9ff',xp:16},
+  gravityCore:{size:48,hp:18,speed:55,color:'#e89b62',xp:19},
   pulseRing:{size:31,hp:5,speed:105,color:'#8e55ce',xp:6},
   erratic:{size:22,hp:3,speed:178,color:'#ff993b',xp:5},
   twinCannon:{size:42,hp:10,speed:73,color:'#af404b',xp:10},
@@ -25,6 +29,8 @@ const rotations={normal:[5,'splitter',.55],fast:[15,'tackler',.65],
   shooter:[25,'cannon',.65],invoker:[35,'frostMage',.7]};
 const advancedRotations={normal:[2,'pulseRing',.37],fast:[2,'erratic',.43],
   shooter:[3,'twinCannon',.43],tank:[3,'rebound',.54]};
+const lateRotations={fast:[5,'piercer',.28],shooter:[5,'prismWanderer',.25],
+  invoker:[6,'spectralCrown',.24],tank:[6,'gravityCore',.22]};
 function chooseEnemyType(t){
   const donor=baseEnemyType(playMode==='sandbox'&&lab.spawnWaves?Math.max(120,t):t),swap=rotations[donor];
   if(state.firstBossDefeatAt == null) return donor==='dardante'?'shooter':donor;
@@ -33,6 +39,11 @@ function chooseEnemyType(t){
   if(next && state.completedEncounters>=next[0] && !rules.disabled.includes(next[1])){
     const elapsedReal=t/rules.difficulty-state.unlockTimes[next[0]-1];
     if(gameRandom()<(next[2]+.32*(1-Math.exp(-Math.max(0,state.completedEncounters-3)/6)))*clamp(elapsedReal/25,0,1))return next[1];
+  }
+  const late=lateRotations[donor];
+  if(late&&state.completedEncounters>=late[0]&&!rules.disabled.includes(late[1])){
+    const elapsedReal=t/rules.difficulty-state.unlockTimes[late[0]-1];
+    if(gameRandom()<late[2]*clamp(elapsedReal/34,0,1))return late[1];
   }
   if(swap && elapsed>=swap[0] && !rules.disabled.includes(swap[1]) &&
       gameRandom()<swap[2]*Math.min(1,(1+elapsed-swap[0])/20))return swap[1];
