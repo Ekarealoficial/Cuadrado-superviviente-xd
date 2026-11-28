@@ -41,11 +41,15 @@ async function roomRequest(action,data){
 let syncLocalUI=()=>{};
 function initializeMenu(){
   const el=id=>document.getElementById(id);
-  const setup=el('setup'), identity=el('identity'), screens=['home','setup','lobby','identity','extras','rushSetup','rushResults','extraResults','extraSetup'];
+  const setup=el('setup'), identity=el('identity'), screens=['home','setup','lobby','identity','extras','rushSetup','rushResults','extraResults','extraSetup','ost'];
+  const ost=initializeOST();
+  el('ostButton').onclick=()=>{show('ost');ost.open();};
+  el('ostBack').onclick=()=>{show('extras');el('ostButton').focus();};
 
   el('menu').addEventListener('click',ensureAudio,{once:true});
   let screen='home',creating=false,code='',listed=[], multiplayerSettings;
   function show(next){
+    if(screen==='ost'&&next!=='ost')ost.close();
     screen=next;
     for(const id of screens)el(id).hidden=id!==next;
     el('notice').textContent='';

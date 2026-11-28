@@ -8,13 +8,23 @@ try{for(const [w,h,touch] of [[1280,800,false],[390,844,true],[844,390,true]]){
  const click=id=>p.locator('#'+id).click();
  await click('actRead');await click('launchClose');assert.equal(await p.locator('#newAct').isVisible(),false);
  await p.locator('[data-launch="Audio y efectos"]').click();
- assert.ok(await p.evaluate(()=>GameMusic.gain&&GameMusic.channel&&GameMusic.step>0));
+ await p.waitForFunction(()=>GameMusic.rack?.voices.size>0);
  await p.getByLabel('Activar música').uncheck();assert.equal(await p.evaluate(()=>GameMusic.enabled),false);
  await p.getByLabel('Activar música').check();assert.equal(await p.evaluate(()=>GameMusic.enabled),true);
  await click('launchClose');
  await click('solo');await p.locator('#setup > button:not([type])').click();
  await p.locator('[data-launch="Menú de partida"]').click();const a=await p.evaluate(()=>state.time);await p.waitForTimeout(180);assert.equal(await p.evaluate(()=>state.time),a);await click('launchClose');await click('exit');
  await click('extrasButton');
+ await click('ostButton');await p.selectOption('#ostCategory','bosses');
+ assert.equal(await p.locator('#ostSong option').count(),16);
+ await p.selectOption('#ostSong','boss:frontier');await p.selectOption('#ostSection','chase');
+ await click('ostPlay');
+ await p.waitForFunction(()=>GameMusic.sequencer.section==='chase'&&GameMusic.sequencer.tempo>=180&&
+   GameMusic.rack.bins.some(value=>value>25));
+ await click('ostPause');assert.equal(await p.evaluate(()=>GameMusic.sequencer.paused),true);
+ await click('ostPause');assert.equal(await p.evaluate(()=>GameMusic.sequencer.paused),false);
+ await click('ostRestart');await click('ostBack');
+ await p.waitForFunction(()=>!GameMusic.preview&&GameMusic.scene?.id==='extras');
  for(const id of ['daily','duel','pursuit','siege','trial','chaos','sandbox']){
    await click(id);await p.locator('#extraSetup > button:not([type])').click();
    await p.waitForFunction(id=>playMode===id&&state.time>.1,id);if(touch){await click('zoomIn');assert(await p.evaluate(()=>localLens.target>1));}

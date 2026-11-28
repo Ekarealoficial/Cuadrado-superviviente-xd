@@ -956,7 +956,7 @@ test('Confirmación WebSocket adelanta el daño autoritativo y una instantánea 
 });
 
 test('Todos los recursos de código del menú solicitan la misma versión publicada',()=>{
- const html=fs.readFileSync('index.html','utf8'),version='1.0.4';
+ const html=fs.readFileSync('index.html','utf8'),version='1.0.5';
  const files=Array.from(html.matchAll(/(?:src|href)="((?:src\/[^"]+\.js|menu\.css)[^"]*)"/g),match=>match[1]);
  assert.ok(files.length>1);
  for(const file of files)assert.ok(file.endsWith('?v='+version),file);
@@ -972,7 +972,7 @@ test('Persecución entrega una elección por hito, pausa mientras se elige y rea
 
 test('Música procedural incluye temas distintos para los 16 jefes y transiciones por fase',()=>{
  const run=game();assert.equal(run('Object.keys(BOSS_MUSIC).length'),16);
- assert.equal(run('new Set(Object.values(BOSS_MUSIC).map(t=>t.tempo+":"+t.root+":"+t.wave+":"+t.scale.join(","))).size'),16);
+ assert.equal(run('new Set(Object.values(BOSS_MUSIC).map(t=>t.bpm+":"+t.root+":"+t.motif.join(",")+":"+t.harmony.join(","))).size'),16);
  assert.equal(run("TRACK('boss:worm:2')===BOSS_MUSIC.worm"),true);
 });
 

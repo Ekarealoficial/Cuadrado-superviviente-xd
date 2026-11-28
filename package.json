@@ -4,7 +4,7 @@
     "start": "node server.cjs",
     "test": "node --test tests/*.cjs",
     "prestart": "npm ls ws --depth=0 --silent || npm ci --omit=dev --ignore-scripts",
-    "test:browser": "node tests/browser/menus.cjs && node tests/browser/room.cjs",
+    "test:browser": "node tests/browser/menus.cjs && node tests/browser/room.cjs && node tests/browser/music.cjs",
     "benchmark": "node tools/room-benchmark.cjs"
   },
   "dependencies": {
